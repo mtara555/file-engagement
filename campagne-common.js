@@ -1,0 +1,139 @@
+/* Outils partagés — module Campagnes (nécessite supabase-js, config.js, xlsx) */
+const db = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON);
+const GLOBAL_ROLES = ['admin', 'controleur', 'directeur', 'acheteur'];
+let ME = null; // profil courant
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nf = (n, d = 0) => (Number(n) || 0).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+const today = () => new Date(new Date().toLocaleString('en-US', { timeZone: 'Africa/Casablanca' })).toISOString().slice(0, 10);
+
+function toast(msg, type = '') {
+    let t = document.getElementById('toast');
+    if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
+    t.className = type; t.textContent = msg; t.style.display = 'block';
+    clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 3800);
+}
+
+/* Lecture paginée (PostgREST limite à 1000 lignes) */
+async function fetchAll(buildQuery) {
+    const out = []; const size = 1000;
+    for (let from = 0; ; from += size) {
+        const { data, error } = await buildQuery().range(from, from + size - 1);
+        if (error) throw error;
+        out.push(...data);
+        if (data.length < size) break;
+    }
+    return out;
+}
+
+/* Statut d'une campagne côté interface (reflète le verrou serveur) */
+function campagneOuverte(c) {
+    if (!c || c.statut !== 'ouverte') return false;
+    const d = today();
+    if (c.date_debut && d < c.date_debut) return false;
+    if (c.date_fin && d > c.date_fin) return false;
+    return true;
+}
+
+async function requireAuth(activePage) {
+    const { data: { session } } = await db.auth.getSession();
+    if (!session) { location.href = 'index.html'; return null; }
+    const { data: p } = await db.from('profiles').select('*, magasin:magasins(id,nom,code)').eq('id', session.user.id).single();
+    if (!p) { location.href = 'index.html'; return null; }
+    ME = p; ME.email = session.user.email;
+    ME.isAdmin = p.role === 'admin';
+    ME.isGlobal = GLOBAL_ROLES.includes(p.role);
+    renderTopbar(activePage);
+    if (p.doit_changer_mdp) forcePasswordChange();
+    return ME;
+}
+
+function renderTopbar(active) {
+    const links = [];
+    if (!ME.isGlobal || ME.isAdmin) links.push(['engagement.html', 'Mes engagements']);
+    if (ME.isAdmin) links.push(['campagnes.html', 'Campagnes & articles']);
+    if (ME.isGlobal) links.push(['consolide.html', 'Consolidé & exports']);
+    if (['admin', 'controleur'].includes(ME.role)) links.push(['dashboard.html', 'Tableau de bord']);
+    const el = document.getElementById('topbar');
+    el.className = 'topbar';
+    el.innerHTML = `<div class="brand"><div class="m">M</div>Engagements Achats</div>
+      <nav>${links.map(([h, l]) => `<a href="${h}" class="${h === active ? 'on' : ''}">${l}</a>`).join('')}</nav>
+      <div class="who">${esc((ME.nom || '') + ' ' + (ME.prenom || ''))}<br>${esc(ME.magasin?.nom || ME.role)}</div>
+      <button onclick="logout()">Déconnexion</button>`;
+}
+async function logout() { await db.auth.signOut(); location.href = 'index.html'; }
+
+function forcePasswordChange() {
+    const bg = document.createElement('div');
+    bg.className = 'modal-bg on'; bg.style.zIndex = 300;
+    bg.innerHTML = `<div class="modal"><h3>Changez votre mot de passe</h3>
+      <p class="muted">Première connexion : choisissez un nouveau mot de passe (8 caractères minimum).</p>
+      <label class="f">Nouveau mot de passe</label><input type="password" id="np1" style="width:100%">
+      <label class="f">Confirmation</label><input type="password" id="np2" style="width:100%">
+      <div class="row" style="margin-top:14px"><button class="btn" id="np-ok">Enregistrer</button></div></div>`;
+    document.body.appendChild(bg);
+    bg.querySelector('#np-ok').onclick = async () => {
+        const a = bg.querySelector('#np1').value, b = bg.querySelector('#np2').value;
+        if (a.length < 8) return toast('8 caractères minimum', 'err');
+        if (a !== b) return toast('Les deux mots de passe diffèrent', 'err');
+        const { error } = await db.auth.updateUser({ password: a });
+        if (error) return toast(error.message, 'err');
+        await db.from('profiles').update({ doit_changer_mdp: false }).eq('id', ME.id);
+        bg.remove(); toast('Mot de passe modifié', 'ok');
+    };
+}
+
+/* ───────── Lecture du modèle Excel « RDC 2027 » (navigateur) ─────────
+   - lit uniquement l'onglet RDC 2027 (le classeur contient un onglet de 1 M de lignes)
+   - articles : colonnes repérées par leur en-tête
+   - magasins : colonnes « COLIS » à droite, libellé du magasin sur la ligne au-dessus */
+async function parseRDC(file) {
+    const buf = await file.arrayBuffer();
+    const names = XLSX.read(buf, { type: 'array', bookSheets: true }).SheetNames;
+    const sheet = names.find(n => norm(n).startsWith('RDC 2027')) || names.find(n => norm(n).includes('RDC')) || names[0];
+    const wb = XLSX.read(buf, { type: 'array', sheets: sheet });
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheet], { header: 1, raw: true, defval: null });
+    let h = rows.findIndex(r => r.some(c => norm(c) === 'GENCODE 2027') && r.some(c => norm(c).startsWith('LIBELLE')));
+    if (h < 0) throw new Error('En-têtes introuvables (GENCODE 2027 / LIBELLE ARTICLES) dans l\'onglet « ' + sheet + ' »');
+    const head = rows[h].map(norm);
+    const col = n => head.findIndex((x, i) => i < 14 && x === n);
+    const C = { g27: col('GENCODE 2027'), g26: col('GENCODE 2026'), ci: col('CODE INTERNE 2026'), dep: col('DEP'),
+        lib: head.findIndex((x, i) => i < 14 && x.startsWith('LIBELLE')), ub: col('UB'), com: col('COMMENTAIRE'),
+        etat: col('ETAT'), cond: col('COLISAGE'), pa: head.findIndex((x, i) => i < 14 && x.startsWith('PA HT')) };
+    const articles = []; const seen = new Set(); const rowOf = {};
+    for (let i = h + 1; i < rows.length; i++) {
+        const r = rows[i];
+        const lib = String(r[C.lib] ?? '').trim();
+        if (!lib || norm(lib).startsWith('TOTAL')) continue;
+        const g = r[C.g27] ?? r[C.g26]; const ci = r[C.ci];
+        if (g == null && ci == null) continue;
+        let cle = g != null ? String(g).trim() : 'CI' + String(ci).trim();
+        if (seen.has(cle)) cle += '#' + i; seen.add(cle);
+        const cond = parseInt(r[C.cond]); const pa = parseFloat(r[C.pa]);
+        articles.push({ cle, gencode: g != null ? String(g).trim() : null, gencode_2026: r[C.g26] != null ? String(r[C.g26]).trim() : null,
+            code_interne: ci != null ? String(ci).trim() : null, designation: lib,
+            dep: r[C.dep] ? String(r[C.dep]).trim().toUpperCase() : null, ub: r[C.ub] ? String(r[C.ub]).replace(/\s+/g, ' ').trim() : null,
+            etat: r[C.etat] ? String(r[C.etat]).trim() : null, colisage: cond > 0 ? cond : 1, pa_ht: isFinite(pa) ? pa : null,
+            commentaire: r[C.com] ? String(r[C.com]).trim() : null, ordre: i });
+        rowOf[cle] = i;
+    }
+    const labels = rows[h - 1] || [];
+    const blocks = [];
+    head.forEach((x, i) => { if (i >= 13 && x === 'COLIS' && labels[i]) blocks.push({ col: i, label: String(labels[i]).trim() }); });
+    return { sheet, articles, blocks, rows, rowOf };
+}
+function colisFromBlock(parsed, col) {
+    const m = {};
+    for (const a of parsed.articles) {
+        const v = parseInt(parsed.rows[parsed.rowOf[a.cle]][col]);
+        if (v > 0) m[a.cle] = v;
+    }
+    return m;
+}
+/* Trouve le bloc magasin dont le libellé correspond au nom du magasin (« TANGER MEDINA » ↔ « Marjane Tanger Médina ») */
+function matchBlock(blocks, magasinNom) {
+    const n = norm(magasinNom).replace('MARJANE ', '');
+    const hit = blocks.filter(b => { const l = norm(b.label).replace('MARJANE ', ''); return l && (n.includes(l) || l.includes(n)); });
+    return hit.length === 1 ? hit[0] : null;
+}

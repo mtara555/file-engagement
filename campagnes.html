@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="fr"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0D1B4B"><title>Campagnes & articles — File Engagement</title>
+<link rel="manifest" href="manifest.json"><link rel="stylesheet" href="campagne.css">
+</head><body>
+<div id="topbar"></div>
+<div class="wrap">
+  <div class="card">
+    <div class="row"><h2 class="grow" style="margin:0">Campagnes</h2>
+      <button class="btn" onclick="openCamp()">+ Nouvelle campagne</button></div>
+    <div class="tablewrap"><table><thead><tr><th>Code</th><th>Libellé</th><th>Début</th><th>Fin</th><th>Statut</th>
+      <th class="n">Articles</th><th class="n">Magasins engagés</th><th></th></tr></thead><tbody id="camp-body"></tbody></table></div>
+    <p class="muted" style="margin-top:8px">Une campagne « ouverte » se verrouille automatiquement le lendemain de sa date de fin (contrôle côté serveur).</p>
+  </div>
+
+  <div class="card hide" id="art-card">
+    <div class="row"><h2 class="grow" style="margin:0" id="art-title">Articles</h2>
+      <button class="btn ghost" onclick="openArt()">+ Article</button>
+      <button class="btn" onclick="document.getElementById('xl').click()">⬆ Importer le modèle Excel (RDC 2027)</button>
+      <input type="file" id="xl" accept=".xlsx,.xlsm,.xls" class="hide" onchange="importXlsx(this)"></div>
+    <div class="row"><input id="q" class="grow" placeholder="Rechercher (code, EAN, désignation)…" oninput="renderArts()">
+      <select id="f-ub" onchange="renderArts()"><option value="">Toutes sous-familles (UB)</option></select>
+      <select id="f-actif" onchange="renderArts()"><option value="">Actifs + inactifs</option><option value="1">Actifs</option><option value="0">Inactifs</option></select>
+      <span class="muted" id="art-count"></span></div>
+    <div class="tablewrap"><table><thead><tr><th>Actif</th><th>EAN</th><th>Code int.</th><th>Désignation</th><th>DEP</th><th>UB</th>
+      <th>État</th><th class="n">Colisage</th><th class="n">PA HT</th><th></th></tr></thead><tbody id="art-body"></tbody></table></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="m-camp"><div class="modal"><h3 id="mc-title">Campagne</h3>
+  <label class="f">Code</label><input id="c-code" style="width:100%" placeholder="RDC2027">
+  <label class="f">Libellé</label><input id="c-lib" style="width:100%" placeholder="Campagne rentrée scolaire 2027">
+  <div class="row"><div class="grow"><label class="f">Date début</label><input type="date" id="c-d1" style="width:100%"></div>
+    <div class="grow"><label class="f">Date fin (incluse)</label><input type="date" id="c-d2" style="width:100%"></div></div>
+  <label class="f">Statut</label><select id="c-st" style="width:100%"><option value="fermee">Fermée</option><option value="ouverte">Ouverte</option><option value="archivee">Archivée</option></select>
+  <div class="row" style="margin-top:14px"><button class="btn" onclick="saveCamp()">Enregistrer</button><button class="btn ghost" onclick="closeM('m-camp')">Annuler</button></div></div></div>
+
+<div class="modal-bg" id="m-art"><div class="modal"><h3>Article</h3>
+  <div class="row"><div class="grow"><label class="f">EAN / Gencode</label><input id="a-g" style="width:100%"></div>
+    <div class="grow"><label class="f">Code interne</label><input id="a-ci" style="width:100%"></div></div>
+  <label class="f">Désignation *</label><input id="a-des" style="width:100%">
+  <div class="row"><div class="grow"><label class="f">DEP</label><input id="a-dep" style="width:100%"></div>
+    <div class="grow"><label class="f">Sous-famille (UB)</label><input id="a-ub" style="width:100%"></div></div>
+  <div class="row"><div class="grow"><label class="f">État</label><select id="a-etat" style="width:100%"><option value="">—</option><option>A</option><option>F</option><option>NOUVEAU</option></select></div>
+    <div class="grow"><label class="f">Colisage *</label><input type="number" min="1" id="a-cond" style="width:100%" value="1"></div>
+    <div class="grow"><label class="f">PA HT</label><input type="number" min="0" step="0.0001" id="a-pa" style="width:100%"></div></div>
+  <div class="row" style="margin-top:14px"><button class="btn" onclick="saveArt()">Enregistrer</button><button class="btn ghost" onclick="closeM('m-art')">Annuler</button></div></div></div>
+
+<div class="modal-bg" id="m-imp"><div class="modal"><h3>Import du modèle Excel</h3>
+  <p id="imp-info" class="muted"></p>
+  <div class="row" style="margin-top:14px"><button class="btn" id="imp-go" onclick="confirmImport()">Importer / mettre à jour</button><button class="btn ghost" onclick="closeM('m-imp')">Annuler</button></div>
+  <p class="muted">Les articles existants (même EAN ou code interne) sont mis à jour ; leur état actif/inactif est conservé.</p></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="config.js"></script><script src="campagne-common.js"></script>
+<script>
+let camps = [], cur = null, arts = [], editCamp = null, editArt = null, pending = null;
+const $ = id => document.getElementById(id);
+const closeM = id => $(id).classList.remove('on');
+
+(async () => {
+  if (!await requireAuth('campagnes.html')) return;
+  if (!ME.isAdmin) { location.href = 'consolide.html'; return; }
+  await loadCamps();
+})();
+
+async function loadCamps() {
+  const [{ data: c }, { data: a }, { data: e }] = await Promise.all([
+    db.from('campagnes').select('*').order('created_at', { ascending: false }),
+    db.from('campagne_articles').select('campagne_id', { count: 'exact' }).limit(1),
+    db.from('campagne_engagements').select('campagne_id,statut').limit(5000)]);
+  camps = c || [];
+  const nbArt = {};
+  for (const x of camps) { const { count } = await db.from('campagne_articles').select('id', { count: 'exact', head: true }).eq('campagne_id', x.id); nbArt[x.id] = count || 0; }
+  const nbEng = {}; (e || []).forEach(x => { if (x.statut === 'engage') nbEng[x.campagne_id] = (nbEng[x.campagne_id] || 0) + 1; });
+  $('camp-body').innerHTML = camps.map(x => `<tr>
+    <td><b>${esc(x.code)}</b></td><td>${esc(x.libelle)}</td><td>${x.date_debut || '—'}</td><td>${x.date_fin || '—'}</td>
+    <td><span class="badge b-${x.statut}">${x.statut}</span>${x.statut === 'ouverte' && !campagneOuverte(x) ? ' <span class="badge b-retard">hors période</span>' : ''}</td>
+    <td class="n">${nbArt[x.id]}</td><td class="n">${nbEng[x.id] || 0}</td>
+    <td style="white-space:nowrap"><button class="btn sm" onclick="selCamp('${x.id}')">Articles</button>
+      <button class="btn sm ghost" onclick="openCamp('${x.id}')">Modifier</button>
+      ${x.statut !== 'ouverte' ? `<button class="btn sm green" onclick="setStatut('${x.id}','ouverte')">Ouvrir</button>` : `<button class="btn sm red" onclick="setStatut('${x.id}','fermee')">Fermer</button>`}
+      ${x.statut !== 'archivee' ? `<button class="btn sm ghost" onclick="setStatut('${x.id}','archivee')">Archiver</button>` : ''}
+      <button class="btn sm ghost" onclick="delCamp('${x.id}')">🗑</button></td></tr>`).join('') || '<tr><td colspan="8" class="muted">Aucune campagne. Créez-en une, puis importez le modèle Excel.</td></tr>';
+  if (cur && camps.find(x => x.id === cur.id)) cur = camps.find(x => x.id === cur.id);
+}
+function openCamp(id) {
+  editCamp = id ? camps.find(x => x.id === id) : null;
+  $('c-code').value = editCamp?.code || ''; $('c-lib').value = editCamp?.libelle || '';
+  $('c-d1').value = editCamp?.date_debut || ''; $('c-d2').value = editCamp?.date_fin || ''; $('c-st').value = editCamp?.statut || 'fermee';
+  $('m-camp').classList.add('on');
+}
+async function saveCamp() {
+  const row = { code: $('c-code').value.trim(), libelle: $('c-lib').value.trim(), date_debut: $('c-d1').value || null, date_fin: $('c-d2').value || null, statut: $('c-st').value };
+  if (!row.code || !row.libelle) return toast('Code et libellé obligatoires', 'err');
+  if (row.date_debut && row.date_fin && row.date_fin < row.date_debut) return toast('La date de fin précède le début', 'err');
+  const { error } = editCamp ? await db.from('campagnes').update(row).eq('id', editCamp.id) : await db.from('campagnes').insert(row);
+  if (error) return toast(error.message, 'err');
+  closeM('m-camp'); toast('Campagne enregistrée', 'ok'); loadCamps();
+}
+async function setStatut(id, statut) {
+  const { error } = await db.from('campagnes').update({ statut }).eq('id', id);
+  if (error) return toast(error.message, 'err'); toast('Statut : ' + statut, 'ok'); loadCamps();
+}
+async function delCamp(id) {
+  if (!confirm('Supprimer cette campagne, ses articles et tous les engagements saisis ? Action irréversible.')) return;
+  const { error } = await db.from('campagnes').delete().eq('id', id);
+  if (error) return toast(error.message, 'err'); if (cur?.id === id) { cur = null; $('art-card').classList.add('hide'); } loadCamps();
+}
+
+async function selCamp(id) {
+  cur = camps.find(x => x.id === id);
+  $('art-title').textContent = 'Articles — ' + cur.code; $('art-card').classList.remove('hide');
+  arts = await fetchAll(() => db.from('campagne_articles').select('*').eq('campagne_id', id).order('ordre'));
+  const ubs = [...new Set(arts.map(a => a.ub).filter(Boolean))].sort();
+  $('f-ub').innerHTML = '<option value="">Toutes sous-familles (UB)</option>' + ubs.map(u => `<option>${esc(u)}</option>`).join('');
+  renderArts(); $('art-card').scrollIntoView({ behavior: 'smooth' });
+}
+function renderArts() {
+  const q = norm($('q').value), ub = $('f-ub').value, ac = $('f-actif').value;
+  const list = arts.filter(a => (!ub || a.ub === ub) && (ac === '' || (ac === '1') === a.actif) &&
+    (!q || norm([a.gencode, a.code_interne, a.designation].join(' ')).includes(q)));
+  $('art-count').textContent = list.length + ' / ' + arts.length + ' articles';
+  $('art-body').innerHTML = list.slice(0, 400).map(a => `<tr style="${a.actif ? '' : 'opacity:.5'}">
+    <td><input type="checkbox" ${a.actif ? 'checked' : ''} onchange="toggleArt('${a.id}',this.checked)"></td>
+    <td>${esc(a.gencode)}</td><td>${esc(a.code_interne)}</td><td>${esc(a.designation)}</td><td>${esc(a.dep)}</td><td>${esc(a.ub)}</td>
+    <td>${esc(a.etat)}</td><td class="n">${a.colisage}</td><td class="n">${a.pa_ht == null ? '—' : nf(a.pa_ht, 4)}</td>
+    <td><button class="btn sm ghost" onclick="openArt('${a.id}')">✎</button></td></tr>`).join('') +
+    (list.length > 400 ? `<tr><td colspan="10" class="muted">400 premières lignes affichées — affinez la recherche.</td></tr>` : '');
+}
+async function toggleArt(id, v) {
+  const { error } = await db.from('campagne_articles').update({ actif: v }).eq('id', id);
+  if (error) return toast(error.message, 'err'); arts.find(a => a.id === id).actif = v; renderArts();
+}
+function openArt(id) {
+  if (!cur) return toast('Choisissez une campagne', 'err');
+  editArt = id ? arts.find(a => a.id === id) : null; const a = editArt || {};
+  $('a-g').value = a.gencode || ''; $('a-ci').value = a.code_interne || ''; $('a-des').value = a.designation || '';
+  $('a-dep').value = a.dep || ''; $('a-ub').value = a.ub || ''; $('a-etat').value = a.etat || ''; $('a-cond').value = a.colisage || 1; $('a-pa').value = a.pa_ht ?? '';
+  $('m-art').classList.add('on');
+}
+async function saveArt() {
+  const g = $('a-g').value.trim(), ci = $('a-ci').value.trim(), des = $('a-des').value.trim(), cond = parseInt($('a-cond').value);
+  if (!des) return toast('Désignation obligatoire', 'err'); if (!g && !ci) return toast('EAN ou code interne obligatoire', 'err');
+  if (!(cond > 0)) return toast('Colisage ≥ 1', 'err');
+  const row = { campagne_id: cur.id, cle: g || 'CI' + ci, gencode: g || null, code_interne: ci || null, designation: des,
+    dep: $('a-dep').value.trim() || null, ub: $('a-ub').value.trim() || null, etat: $('a-etat').value || null, colisage: cond,
+    pa_ht: $('a-pa').value === '' ? null : parseFloat($('a-pa').value) };
+  if (!editArt) row.ordre = (arts.reduce((m, a) => Math.max(m, a.ordre || 0), 0)) + 1;
+  const { error } = editArt ? await db.from('campagne_articles').update(row).eq('id', editArt.id) : await db.from('campagne_articles').insert(row);
+  if (error) return toast(error.code === '23505' ? 'Article déjà présent (même EAN / code)' : error.message, 'err');
+  closeM('m-art'); toast('Article enregistré', 'ok'); selCamp(cur.id);
+}
+
+async function importXlsx(inp) {
+  const f = inp.files[0]; inp.value = ''; if (!f) return;
+  if (!cur) return toast('Choisissez d\'abord une campagne', 'err');
+  toast('Lecture du fichier…');
+  try {
+    pending = await parseRDC(f);
+    const nouveaux = pending.articles.filter(a => !arts.some(x => x.cle === a.cle)).length;
+    $('imp-info').innerHTML = `Onglet <b>${esc(pending.sheet)}</b> : <b>${pending.articles.length}</b> articles détectés (dont <b>${nouveaux}</b> nouveaux) pour la campagne <b>${esc(cur.code)}</b>.<br>Magasins détectés dans le fichier : ${pending.blocks.length}.`;
+    $('m-imp').classList.add('on');
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function confirmImport() {
+  $('imp-go').disabled = true;
+  try {
+    const rows = pending.articles.map(a => ({ ...a, campagne_id: cur.id }));
+    for (let i = 0; i < rows.length; i += 200) {
+      const { error } = await db.from('campagne_articles').upsert(rows.slice(i, i + 200), { onConflict: 'campagne_id,cle' });
+      if (error) throw error;
+    }
+    closeM('m-imp'); toast(rows.length + ' articles importés', 'ok'); await loadCamps(); await selCamp(cur.id);
+  } catch (e) { toast(e.message, 'err'); }
+  $('imp-go').disabled = false;
+}
+</script></body></html>

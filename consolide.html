@@ -15,10 +15,10 @@
   <div class="card" id="p-suivi">
     <div class="row"><select id="f-st" onchange="render()"><option value="">Tous statuts</option><option value="engage">Engagé</option><option value="brouillon">Brouillon</option><option value="non_commence">Non commencé</option></select>
       <input id="f-mag" class="grow" placeholder="Filtrer magasin…" oninput="render()"></div>
-    <div class="tablewrap"><table><thead><tr><th>Magasin</th><th>Statut</th><th class="n">Articles saisis</th><th class="n">Colis</th><th class="n">Valeur €</th><th>Avancement</th><th>Validé le</th><th></th></tr></thead><tbody id="b-suivi"></tbody></table></div></div>
+    <div class="tablewrap"><table><thead><tr><th>Magasin</th><th>Statut</th><th class="n">Articles saisis</th><th class="n">Colis</th><th class="n">Valeur DH</th><th>Avancement</th><th>Validé le</th><th></th></tr></thead><tbody id="b-suivi"></tbody></table></div></div>
   <div class="card hide" id="p-art">
     <div class="row"><input id="q" class="grow" placeholder="Rechercher article…" oninput="render()"><select id="f-ub" onchange="render()"><option value="">Toutes UB</option></select></div>
-    <div class="tablewrap"><table><thead><tr><th>EAN</th><th>Désignation</th><th>UB</th><th class="n">Magasins</th><th class="n">Colis</th><th class="n">Quantité</th><th class="n">Valeur €</th></tr></thead><tbody id="b-art"></tbody></table></div></div>
+    <div class="tablewrap"><table><thead><tr><th>EAN</th><th>Désignation</th><th>UB</th><th class="n">Magasins</th><th class="n">Colis</th><th class="n">Quantité</th><th class="n">Valeur DH</th></tr></thead><tbody id="b-art"></tbody></table></div></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -54,7 +54,7 @@ function render() {
     <div class="kpi"><b>${suivi.length ? Math.round(100 * nbEng / suivi.length) : 0} %</b><span>Taux de saisie validée</span></div>
     <div class="kpi"><b>${suivi.filter(s => s.statut === 'non_commence').length}</b><span>Non commencés</span></div>
     <div class="kpi"><b>${nf(ls.reduce((s, l) => s + l.colis, 0))}</b><span>Colis</span></div>
-    <div class="kpi"><b>${nf(ls.reduce((s, l) => s + Number(l.valeur), 0))} €</b><span>Valeur d'achat</span></div>`;
+    <div class="kpi"><b>${nf(ls.reduce((s, l) => s + Number(l.valeur), 0))} DH</b><span>Valeur d'achat</span></div>`;
   const fs = $('f-st').value, fm = norm($('f-mag').value);
   $('b-suivi').innerHTML = suivi.filter(s => (!fs || s.statut === fs) && (!fm || norm(s.nom + s.code).includes(fm))).map(s => {
     const pct = s.nb_articles ? Math.round(100 * s.nb_saisis / s.nb_articles) : 0;
@@ -79,13 +79,13 @@ function exportConso() {
   const c = camps.find(x => x.id === $('s-camp').value), ls = lignes.filter(okL);
   const mags = suivi.map(s => ({ id: s.magasin_id, nom: s.nom })); const cell = {};
   ls.forEach(l => { cell[l.article_id + '|' + l.magasin_id] = l.colis; });
-  const head = ['GENCODE', 'CODE INTERNE', 'LIBELLE ARTICLES', 'DEP', 'UB', 'ETAT', 'COLISAGE', 'PA HT', ...mags.map(m => m.nom), 'TOTAL COLIS', 'TOTAL QTE', 'TOTAL VAL ACHAT'];
+  const head = ['GENCODE', 'CODE INTERNE', 'LIBELLE ARTICLES', 'DEP', 'UB', 'ETAT', 'COLISAGE', 'PA HT (DH)', ...mags.map(m => m.nom), 'TOTAL COLIS', 'TOTAL QTE', 'TOTAL VAL ACHAT (DH)'];
   const m1 = [head];
   for (const a of arts) {
     const v = mags.map(m => cell[a.id + '|' + m.id] || ''); const t = v.reduce((s, x) => s + (x || 0), 0); if (!t) continue;
     m1.push([a.gencode, a.code_interne, a.designation, a.dep, a.ub, a.etat, a.colisage, a.pa_ht, ...v, t, t * a.colisage, +(t * a.colisage * (a.pa_ht || 0)).toFixed(2)]);
   }
-  const m2 = [['Magasin', 'Code', 'Statut', 'Articles saisis', 'Articles campagne', 'Colis', 'Valeur €', 'Validé le'],
+  const m2 = [['Magasin', 'Code', 'Statut', 'Articles saisis', 'Articles campagne', 'Colis', 'Valeur DH', 'Validé le'],
     ...suivi.map(s => [s.nom, s.code, s.statut, s.nb_saisis, s.nb_articles, s.total_colis, +Number(s.valeur).toFixed(2), s.engage_le ? s.engage_le.slice(0, 10) : ''])];
   const wb = XLSX.utils.book_new();
   [['Consolidé', m1], ['Suivi magasins', m2]].forEach(([n, d]) => { const ws = XLSX.utils.aoa_to_sheet(d); ws['!cols'] = d[0].map((_, i) => ({ wch: i === 2 ? 46 : 14 })); XLSX.utils.book_append_sheet(wb, ws, n); });

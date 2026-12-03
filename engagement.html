@@ -21,15 +21,16 @@
       <select id="f-ub" onchange="render()"><option value="">Toutes sous-familles (UB)</option></select>
       <select id="f-sel" onchange="render()"><option value="">Tous les articles</option><option value="1">Saisis uniquement</option><option value="0">Non saisis</option></select>
     </div>
-    <div class="tablewrap"><table><thead><tr><th>EAN</th><th>Désignation</th><th class="hide-sm">UB</th><th class="n">Colisage</th>
-      <th class="n hide-sm">PA HT</th><th class="n">Colis</th><th class="n">Quantité</th><th class="n hide-sm">Valeur</th></tr></thead><tbody id="body"></tbody></table></div>
+    <div class="tablewrap"><table><thead><tr><th></th><th>EAN</th><th>Désignation</th><th class="hide-sm">UB</th><th class="n">Colisage</th>
+      <th class="n hide-sm">PA HT (DH)</th><th class="n">Colis</th><th class="n">Quantité</th><th class="n hide-sm">Valeur (DH)</th></tr></thead><tbody id="body"></tbody></table></div>
     <div class="sumbar"><span>Articles saisis : <b id="t-nb">0</b></span><span>Colis : <b id="t-colis">0</b></span><span>Quantité : <b id="t-qte">0</b></span>
-      <span>Valeur : <b id="t-val">0</b> €</span><span class="grow"></span>
+      <span>Valeur : <b id="t-val">0</b> DH</span><span class="grow"></span>
       <button class="btn ghost" id="b-save" onclick="save()">💾 Enregistrer le brouillon</button>
       <button class="btn green" id="b-valid" onclick="validate()">✔ Valider l'engagement</button>
       <button class="btn red hide" id="b-reopen" onclick="reopen()">Rouvrir</button></div>
   </div>
 </div>
+<div class="modal-bg" id="zoom" onclick="this.classList.remove('on')"><img id="zoom-img" alt=""></div>
 <div class="modal-bg" id="m-imp"><div class="modal"><h3>Import Excel</h3><p id="imp-info" class="muted"></p>
   <div id="imp-pick"></div>
   <div class="row" style="margin-top:14px"><button class="btn" onclick="applyImport()">Appliquer à la saisie</button><button class="btn ghost" onclick="$('m-imp').classList.remove('on')">Annuler</button></div>
@@ -89,15 +90,16 @@ function render() {
   const q = norm($('q').value), ub = $('f-ub').value, sel = $('f-sel').value, L = locked();
   const list = arts.filter(a => (!ub || a.ub === ub) && (sel === '' || (sel === '1') === !!vals[a.id]) &&
     (!q || norm([a.gencode, a.code_interne, a.designation].join(' ')).includes(q)));
-  $('body').innerHTML = list.slice(0, 300).map(a => `<tr><td>${esc(a.gencode || a.code_interne)}</td><td>${esc(a.designation)}</td>
+  $('body').innerHTML = list.slice(0, 300).map(a => `<tr><td>${a.image_url ? `<img class="thumb" loading="lazy" src="${esc(a.image_url)}" onclick="zoom('${esc(a.image_url)}')">` : '<span class="noimg">▫</span>'}</td><td>${esc(a.gencode || a.code_interne)}</td><td>${esc(a.designation)}</td>
     <td class="hide-sm">${esc(a.ub)}</td><td class="n">${a.colisage}</td><td class="n hide-sm">${a.pa_ht == null ? '—' : nf(a.pa_ht, 2)}</td>
     <td class="n"><input class="q ${vals[a.id] ? 'has' : ''} ${vals[a.id] !== saved[a.id] ? 'dirty' : ''}" type="number" min="0" step="1" inputmode="numeric" ${L ? 'disabled' : ''}
       value="${vals[a.id] || ''}" onchange="setV('${a.id}',this)"></td>
     <td class="n" id="qt-${a.id}">${vals[a.id] ? nf(vals[a.id] * a.colisage) : ''}</td>
     <td class="n hide-sm" id="vl-${a.id}">${vals[a.id] && a.pa_ht ? nf(vals[a.id] * a.colisage * a.pa_ht, 2) : ''}</td></tr>`).join('') +
-    (list.length > 300 ? '<tr><td colspan="8" class="muted">300 premières lignes affichées — utilisez la recherche ou le filtre UB.</td></tr>' : '');
+    (list.length > 300 ? '<tr><td colspan="9" class="muted">300 premières lignes affichées — utilisez la recherche ou le filtre UB.</td></tr>' : '');
   totals();
 }
+function zoom(u) { $('zoom-img').src = u; $('zoom').classList.add('on'); }
 function setV(id, el) {
   const v = Number(el.value);
   if (el.value !== '' && (!Number.isInteger(v) || v < 0)) { el.value = vals[id] || ''; return toast('Entier positif uniquement', 'err'); }
@@ -168,7 +170,7 @@ function applyImport() {
 
 function exportXlsx() {
   const c = camp(), nom = ME.isAdmin ? mags.find(m => String(m.id) === String($('s-mag').value))?.nom : ME.magasin?.nom;
-  const rows = [['GENCODE', 'CODE INTERNE', 'LIBELLE ARTICLES', 'DEP', 'UB', 'ETAT', 'COLISAGE', 'PA HT', 'COLIS', 'QUANTITE', 'VAL ACHAT']];
+  const rows = [['GENCODE', 'CODE INTERNE', 'LIBELLE ARTICLES', 'DEP', 'UB', 'ETAT', 'COLISAGE', 'PA HT (DH)', 'COLIS', 'QUANTITE', 'VAL ACHAT (DH)']];
   for (const a of arts) { const v = vals[a.id] || 0; rows.push([a.gencode, a.code_interne, a.designation, a.dep, a.ub, a.etat, a.colisage, a.pa_ht, v || '', v ? v * a.colisage : '', v && a.pa_ht ? +(v * a.colisage * a.pa_ht).toFixed(2) : '']); }
   const ws = XLSX.utils.aoa_to_sheet([[`Engagement ${c.code} — ${nom}`], [], ...rows]); ws['!cols'] = [14, 12, 48, 12, 24, 8, 9, 9, 8, 10, 12].map(w => ({ wch: w }));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Engagement');

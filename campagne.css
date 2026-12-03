@@ -51,3 +51,7 @@ td input.q.has { border-color:var(--green); }
 .sumbar { position:sticky; bottom:0; background:var(--navy); color:#fff; border-radius:12px; padding:10px 14px; display:flex; gap:18px; flex-wrap:wrap; align-items:center; margin-top:12px; z-index:40; }
 .sumbar b { font-size:16px; } .muted { color:var(--gray); font-size:12px; } .hide { display:none !important; }
 @media (max-width:700px){ .hide-sm { display:none; } td input.q { width:70px; } }
+
+.thumb { width:44px; height:44px; object-fit:cover; border-radius:8px; border:1px solid #dde; background:#f3f4f8; cursor:zoom-in; vertical-align:middle; }
+.noimg { display:inline-flex; width:44px; height:44px; align-items:center; justify-content:center; border-radius:8px; border:1px dashed #bbc; color:#99a; font-size:18px; }
+#zoom img { max-width:92vw; max-height:88vh; border-radius:12px; background:#fff; }

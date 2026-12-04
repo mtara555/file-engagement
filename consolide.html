@@ -13,7 +13,8 @@
     <span class="grow"></span><button class="btn" onclick="exportConso()">⬇ Export consolidé Excel</button></div>
   <div class="kpis" id="kpis"></div>
   <div class="tabs"><button class="on" data-t="suivi" onclick="tab('suivi')">Suivi par magasin</button>
-    <button data-t="art" onclick="tab('art')">Totaux par article</button></div>
+    <button data-t="art" onclick="tab('art')">Totaux par article</button>
+    <button data-t="graph" onclick="tab('graph')">Graphiques</button></div>
   <div class="card" id="p-suivi">
     <div class="row"><select id="f-st" onchange="render()"><option value="">Tous statuts</option><option value="engage">Engagé</option><option value="brouillon">Brouillon</option><option value="non_commence">Non commencé</option></select>
       <input id="f-mag" class="grow" placeholder="Filtrer magasin…" oninput="render()"></div>
@@ -21,13 +22,19 @@
   <div class="card hide" id="p-art">
     <div class="row"><input id="q" class="grow" placeholder="Rechercher article…" oninput="render()"><select id="f-ub" onchange="render()"><option value="">Toutes UB</option></select></div>
     <div class="tablewrap"><table><thead><tr><th>EAN</th><th>Désignation</th><th>UB</th><th class="n">Magasins</th><th class="n">Colis</th><th class="n">Quantité</th><th class="n">Valeur DH</th></tr></thead><tbody id="b-art"></tbody></table></div></div>
+  <div class="card hide" id="p-graph">
+    <div class="gr"><div><h4>Statut des magasins</h4><canvas id="c-st"></canvas></div><div><h4>Valeur d'achat par magasin (DH)</h4><canvas id="c-mag"></canvas></div>
+      <div><h4>Top 10 articles (valeur, DH)</h4><canvas id="c-art"></canvas></div><div><h4>Valeur par rayon (DH)</h4><canvas id="c-ray"></canvas></div></div>
+    <p class="muted" id="gr-empty"></p></div>
 </div>
+<style>.gr{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:22px}.gr h4{margin:0 0 8px}.gr canvas{max-height:340px}</style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script src="config.js"></script><script src="campagne-common.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-let camps = [], suiviAll = [], lignes = [], arts = [], engs = {}, magReg = {};
+let camps = [], suiviAll = [], lignes = [], arts = [], engs = {}, magReg = {}, rayName = {}, chs = {};
 (async () => {
   if (!await requireAuth('consolide.html')) return;
   if (!ME.isGlobal) { location.href = 'engagement.html'; return; }
@@ -35,7 +42,7 @@ let camps = [], suiviAll = [], lignes = [], arts = [], engs = {}, magReg = {};
   $('s-camp').innerHTML = camps.map(c => `<option value="${c.id}">${esc(c.code)} — ${esc(c.libelle)}</option>`).join('');
   if (camps.length) load(); else $('kpis').innerHTML = '<div class="banner warn">Aucune campagne.</div>';
 })();
-const tab = t => { document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); ['suivi', 'art'].forEach(x => $('p-' + x).classList.toggle('hide', x !== t)); };
+const tab = t => { document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); ['suivi', 'art', 'graph'].forEach(x => $('p-' + x).classList.toggle('hide', x !== t)); if (t === 'graph') charts(); };
 async function load() {
   const id = $('s-camp').value;
   [suiviAll, lignes, arts] = await Promise.all([
@@ -44,7 +51,7 @@ async function load() {
     fetchAll(() => db.from('campagne_articles').select('*').eq('campagne_id', id).eq('actif', true).order('ordre'))]);
   const { data: e } = await db.from('campagne_engagements').select('id,magasin_id').eq('campagne_id', id); engs = {}; (e || []).forEach(x => engs[x.magasin_id] = x.id);
   const [{ data: rg }, { data: mg }, { data: ry }] = await Promise.all([db.from('regions').select('id,nom').order('nom'), db.from('magasins').select('id,region_id'), db.from('rayons').select('id,libelle').order('libelle')]);
-  magReg = {}; (mg || []).forEach(m => magReg[m.id] = m.region_id);
+  magReg = {}; (mg || []).forEach(m => magReg[m.id] = m.region_id); rayName = {}; (ry || []).forEach(r => rayName[r.id] = r.libelle);
   const keep = ['f-reg', 'f-ray'].map(i => $(i).value);
   $('f-reg').innerHTML = '<option value="">Toutes régions</option>' + (rg || []).map(r => `<option value="${r.id}">${esc(r.nom)}</option>`).join('');
   $('f-ray').innerHTML = '<option value="">Tous rayons</option>' + (ry || []).map(r => `<option value="${r.id}">${esc(r.libelle)}</option>`).join('');
@@ -63,6 +70,7 @@ function render() {
     <div class="kpi"><b>${suivi.filter(s => s.statut === 'non_commence').length}</b><span>Non commencés</span></div>
     <div class="kpi"><b>${nf(ls.reduce((s, l) => s + l.colis, 0))}</b><span>Colis</span></div>
     <div class="kpi"><b>${nf(ls.reduce((s, l) => s + Number(l.valeur), 0))} DH</b><span>Valeur d'achat</span></div>`;
+  if (!$('p-graph').classList.contains('hide')) charts();
   const fs = $('f-st').value, fm = norm($('f-mag').value);
   $('b-suivi').innerHTML = suivi.filter(s => (!fs || s.statut === fs) && (!fm || norm(s.nom + s.code).includes(fm))).map(s => {
     const pct = s.nb_articles ? Math.round(100 * s.nb_saisis / s.nb_articles) : 0;
@@ -76,6 +84,23 @@ function render() {
   const ray = $('f-ray').value, rows = arts.filter(a => agg[a.id] && (!ub || a.ub === ub) && (!ray || String(a.rayon_id) === ray) && (!q || norm([a.gencode, a.code_interne, a.designation].join(' ')).includes(q)));
   $('b-art').innerHTML = rows.slice(0, 500).map(a => { const g = agg[a.id]; return `<tr><td>${esc(a.gencode || a.code_interne)}</td><td>${esc(a.designation)}</td><td>${esc(a.ub)}</td><td class="n">${g.n}</td><td class="n">${nf(g.colis)}</td><td class="n">${nf(g.qte)}</td><td class="n">${nf(g.val, 2)}</td></tr>`; }).join('')
     + (rows.length > 500 ? '<tr><td colspan="7" class="muted">500 premières lignes — filtrez ou exportez.</td></tr>' : '');
+}
+function mk(id, cfg) { chs[id]?.destroy(); chs[id] = new Chart($(id), cfg); }
+function charts() {
+  const sv = suiviAll.filter(s => regOk(s.magasin_id)), ls = lignes.filter(okL), pal = ['#0D1B4B', '#2E7D32', '#F9A825', '#C62828', '#1565C0', '#6A1B9A', '#00838F', '#EF6C00', '#558B2F', '#AD1457'];
+  const n = s => sv.filter(x => x.statut === s).length;
+  $('gr-empty').textContent = ls.length ? '' : 'Aucun engagement enregistré pour le moment (décochez « validés uniquement » pour inclure les brouillons).';
+  mk('c-st', { type: 'doughnut', data: { labels: ['Engagé', 'Brouillon', 'Non commencé'], datasets: [{ data: [n('engage'), n('brouillon'), n('non_commence')], backgroundColor: ['#2E7D32', '#F9A825', '#B0B7C3'] }] }, options: { plugins: { legend: { position: 'bottom' } } } });
+  const vm = {}; ls.forEach(l => vm[l.magasin_id] = (vm[l.magasin_id] || 0) + Number(l.valeur));
+  const nm = Object.fromEntries(sv.map(s => [s.magasin_id, s.nom])), tm = Object.entries(vm).sort((a, b) => b[1] - a[1]).slice(0, 15);
+  mk('c-mag', { type: 'bar', data: { labels: tm.map(([id]) => nm[id] || id), datasets: [{ label: 'DH', data: tm.map(x => Math.round(x[1])), backgroundColor: '#0D1B4B' }] }, options: { indexAxis: 'y', plugins: { legend: { display: false } } } });
+  const va = {}; ls.forEach(l => va[l.article_id] = (va[l.article_id] || 0) + Number(l.valeur));
+  const an = Object.fromEntries(arts.map(a => [a.id, a.designation])), ta = Object.entries(va).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  mk('c-art', { type: 'bar', data: { labels: ta.map(([id]) => (an[id] || '').slice(0, 28)), datasets: [{ label: 'DH', data: ta.map(x => Math.round(x[1])), backgroundColor: '#2E7D32' }] }, options: { indexAxis: 'y', plugins: { legend: { display: false } } } });
+  const ar = Object.fromEntries(arts.map(a => [a.id, a.rayon_id])), vr = {};
+  ls.forEach(l => { const k = ar[l.article_id] ? (rayName[ar[l.article_id]] || 'Autre') : 'Sans rayon'; vr[k] = (vr[k] || 0) + Number(l.valeur); });
+  const tr = Object.entries(vr).sort((a, b) => b[1] - a[1]);
+  mk('c-ray', { type: 'doughnut', data: { labels: tr.map(x => x[0]), datasets: [{ data: tr.map(x => Math.round(x[1])), backgroundColor: tr.map((_, i) => pal[i % pal.length]) }] }, options: { plugins: { legend: { position: 'bottom' } } } });
 }
 async function reopen(id) {
   if (!confirm('Rouvrir cet engagement ? Le magasin pourra de nouveau le modifier.')) return;

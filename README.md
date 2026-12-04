@@ -24,3 +24,9 @@ PWA statique (GitHub Pages) + Supabase. Montants en **DH**.
 
 ## Sécurité
 RLS activée sur toutes les tables `campagne_*` ; verrouillage à la date de fin et après validation fait par triggers côté serveur ; vues en `security_invoker`.
+
+## Structure du code
+- `js/` : JavaScript propre à chaque page (`engagement.js`, `campagnes.js`, `consolide.js`, `images.js`, `referentiels.js`).
+- `campagne-common.js` : outils partagés (auth, topbar, toast, `fetchAll`, import Excel, `resizeImg`, `$`).
+- Ordre de chargement dans chaque page : supabase-js → librairies → `config.js` → `campagne-common.js` → `js/<page>.js`.
+- Historique des changements : `CHANGELOG.md`.

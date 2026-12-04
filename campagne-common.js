@@ -158,3 +158,12 @@ function matchBlock(blocks, magasinNom) {
     const hit = blocks.filter(b => { const l = norm(b.label).replace('MARJANE ', ''); return l && (n.includes(l) || l.includes(n)); });
     return hit.length === 1 ? hit[0] : null;
 }
+
+const $ = id => document.getElementById(id);
+
+/* Redimensionne une image (max 700 px) et la convertit en JPEG — utilisé par campagnes.js et images.js */
+function resizeImg(file, max = 700) {
+  return new Promise((ok, ko) => { const im = new Image(); im.onload = () => { const r = Math.min(1, max / Math.max(im.width, im.height)); const c = document.createElement('canvas');
+    c.width = Math.round(im.width * r); c.height = Math.round(im.height * r); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+    c.toBlob(b => b ? ok(b) : ko(new Error('Image illisible')), 'image/jpeg', .82); }; im.onerror = () => ko(new Error('Image illisible')); im.src = URL.createObjectURL(file); });
+}

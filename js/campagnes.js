@@ -38,17 +38,17 @@ async function saveCamp() {
   if (!row.code || !row.libelle) return toast('Code et libellé obligatoires', 'err');
   if (row.date_debut && row.date_fin && row.date_fin < row.date_debut) return toast('La date de fin précède le début', 'err');
   const { error } = editCamp ? await db.from('campagnes').update(row).eq('id', editCamp.id) : await db.from('campagnes').insert(row);
-  if (error) return toast(error.message, 'err');
+  if (error) return toast(humanError(error, 'campagnes'), 'err');
   closeM('m-camp'); toast('Campagne enregistrée', 'ok'); loadCamps();
 }
 async function setStatut(id, statut) {
   const { error } = await db.from('campagnes').update({ statut }).eq('id', id);
-  if (error) return toast(error.message, 'err'); toast('Statut : ' + statut, 'ok'); loadCamps();
+  if (error) return toast(humanError(error, 'campagnes'), 'err'); toast('Statut : ' + statut, 'ok'); loadCamps();
 }
 async function delCamp(id) {
   if (!confirm('Supprimer cette campagne, ses articles et tous les engagements saisis ? Action irréversible.')) return;
   const { error } = await db.from('campagnes').delete().eq('id', id);
-  if (error) return toast(error.message, 'err'); if (cur?.id === id) { cur = null; $('art-card').classList.add('hide'); } loadCamps();
+  if (error) return toast(humanError(error, 'campagnes'), 'err'); if (cur?.id === id) { cur = null; $('art-card').classList.add('hide'); } loadCamps();
 }
 
 async function selCamp(id) {
@@ -73,7 +73,7 @@ function renderArts() {
 }
 async function toggleArt(id, v) {
   const { error } = await db.from('campagne_articles').update({ actif: v }).eq('id', id);
-  if (error) return toast(error.message, 'err'); arts.find(a => a.id === id).actif = v; renderArts();
+  if (error) return toast(humanError(error, 'campagnes'), 'err'); arts.find(a => a.id === id).actif = v; renderArts();
 }
 let rayList = null;
 async function loadRay() { if (rayList) return; const { data } = await db.from('rayons').select('id,libelle,actif').order('libelle'); rayList = data || []; }
@@ -103,11 +103,11 @@ async function saveArt() {
       const blob = await resizeImg(imgFile); const path = `${cur.id}/${row.cle.replace(/[^A-Za-z0-9_-]/g, '_')}-${Date.now()}.jpg`;
       const { error: ue } = await db.storage.from('articles').upload(path, blob, { contentType: 'image/jpeg', upsert: true });
       if (ue) throw ue; row.image_url = db.storage.from('articles').getPublicUrl(path).data.publicUrl;
-    } catch (e) { return toast('Image : ' + (e.message || e), 'err'); }
+    } catch (e) { return toast('Image : ' + humanError(e, 'image'), 'err'); }
   } else if (rmFlag) row.image_url = null;
   if (!editArt) row.ordre = (arts.reduce((m, a) => Math.max(m, a.ordre || 0), 0)) + 1;
   const { error } = editArt ? await db.from('campagne_articles').update(row).eq('id', editArt.id) : await db.from('campagne_articles').insert(row);
-  if (error) return toast(error.code === '23505' ? 'Article déjà présent (même EAN / code)' : error.message, 'err');
+  if (error) return toast(error.code === '23505' ? 'Article déjà présent (même EAN / code)' : humanError(error, 'article'), 'err');
   closeM('m-art'); toast('Article enregistré', 'ok'); selCamp(cur.id);
 }
 
@@ -120,7 +120,7 @@ async function importXlsx(inp) {
     const nouveaux = pending.articles.filter(a => !arts.some(x => x.cle === a.cle)).length;
     $('imp-info').innerHTML = `Onglet <b>${esc(pending.sheet)}</b> : <b>${pending.articles.length}</b> articles détectés (dont <b>${nouveaux}</b> nouveaux) pour la campagne <b>${esc(cur.code)}</b>.<br>Magasins détectés dans le fichier : ${pending.blocks.length}.`;
     $('m-imp').classList.add('on');
-  } catch (e) { toast(e.message, 'err'); }
+  } catch (e) { toast(humanError(e, 'campagnes'), 'err'); }
 }
 async function confirmImport() {
   $('imp-go').disabled = true;
@@ -131,6 +131,6 @@ async function confirmImport() {
       if (error) throw error;
     }
     closeM('m-imp'); toast(rows.length + ' articles importés', 'ok'); await loadCamps(); await selCamp(cur.id);
-  } catch (e) { toast(e.message, 'err'); }
+  } catch (e) { toast(humanError(e, 'campagnes'), 'err'); }
   $('imp-go').disabled = false;
 }

@@ -22,8 +22,11 @@ const locked = () => !ME.isAdmin && (!campagneOuverte(camp()) || eng?.statut ===
 
 async function loadEng() {
   const c = camp(); if (!c) return;
+  $('body').innerHTML = '<tr><td colspan="9" class="muted">⏳ Chargement des articles…</td></tr>';
+  try {
   arts = await fetchAll(() => db.from('campagne_articles').select('*').eq('campagne_id', c.id).eq('actif', true).order('ordre'));
-  let { data: e } = await db.from('campagne_engagements').select('*').eq('campagne_id', c.id).eq('magasin_id', magId()).maybeSingle();
+  const { data: e, error: ee } = await db.from('campagne_engagements').select('*').eq('campagne_id', c.id).eq('magasin_id', magId()).maybeSingle();
+  if (ee) throw ee;
   eng = e; vals = {}; saved = {};
   if (eng) {
     const l = await fetchAll(() => db.from('campagne_lignes').select('article_id,colis').eq('engagement_id', eng.id).order('article_id'));
@@ -41,6 +44,11 @@ async function loadEng() {
   ['b-save', 'b-valid', 'b-imp'].forEach(i => $(i).disabled = L);
   $('b-reopen').classList.toggle('hide', !(ME.isAdmin && st === 'engage'));
   render();
+  lastCtx = { camp: $('s-camp').value, mag: ME.isAdmin ? $('s-mag').value : null };
+  } catch (e) {
+    $('body').innerHTML = '';
+    $('banner').innerHTML = `<div class="banner err">${esc(humanError(e, 'chargement'))} <button class="btn sm" onclick="loadEng()">Réessayer</button></div>`;
+  }
 }
 
 function render() {
@@ -65,10 +73,32 @@ function setV(id, el) {
   $('qt-' + id).textContent = v > 0 ? nf(v * a.colisage) : ''; $('vl-' + id).textContent = v > 0 && a.pa_ht ? nf(v * a.colisage * a.pa_ht, 2) : '';
   el.classList.toggle('has', v > 0); el.classList.toggle('dirty', vals[id] !== saved[id]); totals();
 }
+/* T2.1 — modifications non enregistrées */
+function dirtyCount() {
+  let n = 0; const ids = new Set([...Object.keys(vals), ...Object.keys(saved)]);
+  ids.forEach(id => { if (vals[id] !== saved[id]) n++; }); return n;
+}
+function updateDirty() {
+  const n = dirtyCount(), el = $('dirty');
+  el.classList.toggle('hide', n === 0);
+  el.textContent = '● ' + n + ' modification' + (n > 1 ? 's' : '') + ' non enregistrée' + (n > 1 ? 's' : '');
+  $('b-save').classList.toggle('attn', n > 0);
+}
+window.addEventListener('beforeunload', e => { if (dirtyCount() > 0) { e.preventDefault(); e.returnValue = ''; } });
+let lastCtx = null;
+function changeCtx() {
+  if (dirtyCount() > 0 && !confirm('Des modifications ne sont pas enregistrées. Changer de magasin ou de campagne les fera perdre. Continuer ?')) {
+    if (lastCtx) { $('s-camp').value = lastCtx.camp; if (ME.isAdmin) $('s-mag').value = lastCtx.mag; }
+    return;
+  }
+  loadEng();
+}
+
 function totals() {
   let nb = 0, colis = 0, qte = 0, val = 0;
   for (const a of arts) { const v = vals[a.id]; if (!v) continue; nb++; colis += v; qte += v * a.colisage; val += v * a.colisage * (a.pa_ht || 0); }
   $('t-nb').textContent = nf(nb); $('t-colis').textContent = nf(colis); $('t-qte').textContent = nf(qte); $('t-val').textContent = nf(val, 2);
+  updateDirty();
 }
 
 async function ensureEng() {
@@ -77,6 +107,10 @@ async function ensureEng() {
   if (error) throw error; return eng = data;
 }
 async function save(silent) {
+  if (silent) return saveCore(true);
+  return withBusy('b-save', 'Enregistrement…', () => saveCore(false));
+}
+async function saveCore(silent) {
   try {
     await ensureEng();
     const up = [], del = [];
@@ -90,20 +124,21 @@ async function save(silent) {
     if (eng.statut !== 'engage') await db.from('campagne_engagements').update({ updated_at: new Date().toISOString() }).eq('id', eng.id);
     if (!silent) { toast('Brouillon enregistré', 'ok'); render(); }
     return true;
-  } catch (e) { toast(e.message || 'Erreur', 'err'); return false; }
+  } catch (e) { toast(humanError(e, 'engagement'), 'err'); return false; }
 }
 async function validate() {
   const nb = Object.keys(vals).length;
   if (!nb) return toast('Aucune quantité saisie', 'err');
   if (!confirm(`Valider l'engagement (${nb} articles, ${$('t-colis').textContent} colis) ?\nAprès validation, la saisie est verrouillée.`)) return;
-  if (!await save(true)) return;
-  const { error } = await db.from('campagne_engagements').update({ statut: 'engage' }).eq('id', eng.id);
-  if (error) return toast(error.message, 'err'); toast('Engagement validé', 'ok'); loadEng();
+  await withBusy('b-valid', 'Validation…', async () => {
+    if (!await save(true)) return;
+    const { error } = await db.from('campagne_engagements').update({ statut: 'engage' }).eq('id', eng.id);
+    if (error) return toast(humanError(error, 'validation'), 'err');
+    toast('Engagement validé', 'ok'); loadEng();
+  });
 }
 async function reopen() {
-  if (!confirm('Rouvrir cet engagement pour modification ?')) return;
-  const { error } = await db.from('campagne_engagements').update({ statut: 'brouillon' }).eq('id', eng.id);
-  if (error) return toast(error.message, 'err'); toast('Engagement rouvert', 'ok'); loadEng();
+  await withBusy('b-reopen', 'Réouverture…', async () => { if (await rouvrirEngagement(eng.id)) loadEng(); });
 }
 
 async function importXlsx(inp) {
@@ -130,7 +165,7 @@ async function importXlsx(inp) {
     $('imp-info').innerHTML = pickBlock ? `Colonne « COLIS » trouvée pour <b>${esc(pickBlock.label)}</b>.` : `Magasin « ${esc(nom)} » non reconnu automatiquement : choisissez la colonne.`;
     $('imp-pick').innerHTML = `<select id="blk" style="width:100%">${parsed.blocks.map(b => `<option value="${b.col}" ${pickBlock?.col === b.col ? 'selected' : ''}>${esc(b.label)}</option>`).join('')}</select>`;
     $('m-imp').classList.add('on');
-  } catch (e) { toast(e.message, 'err'); }
+  } catch (e) { toast(humanError(e, 'engagement'), 'err'); }
 }
 function applyImport() {
   if (parsed?.simple) { vals = {}; for (const [id, v] of Object.entries(parsed.ok)) if (v > 0) vals[id] = v; $('m-imp').classList.remove('on'); render(); return toast(`${Object.keys(vals).length} articles appliqués — pensez à enregistrer`, 'ok'); }

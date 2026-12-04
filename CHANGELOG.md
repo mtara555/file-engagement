@@ -2,6 +2,25 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage sémantique.
 
+## [2.2.0] — 2026-12-04
+### Phase 2 — Robustesse & qualité
+- T2.1 : pastille « modifications non enregistrées » (engagement), avertissement à la fermeture de l'onglet et au changement de magasin / campagne.
+- T2.2 : toasts avec icône et durée adaptée (erreurs 7 s) ; boutons « ⏳ … » anti double-clic (enregistrer, valider, rouvrir) ; état « Chargement… » du tableau.
+- T2.3 : `humanError()` — messages clairs (réseau, session expirée, droits, doublon, script SQL manquant) sur toutes les pages ; bouton « Réessayer » si le chargement échoue ; alertes hors ligne / en ligne.
+- T2.4 : `docs/RLS_AUDIT.md` (politiques documentées + points d'attention) et `sql/90_audit_rls.sql` (audit en lecture seule).
+- T2.5 : réouverture avec motif obligatoire (≥ 5 car.) via `sql/13_reouverture_motif.sql` (fonction `rouvrir_engagement`, ligne `motif_reouverture` dans le journal). Sans le script, l'application propose l'ancien comportement avec avertissement.
+- T2.6 : `docs/CHECKLIST_NON_REGRESSION.md` (à exécuter avant merge).
+- Service worker : cache `file-engagement-v6`.
+
+### SQL à exécuter (recette puis production)
+1. `sql/13_reouverture_motif.sql`.
+2. Correctif Storage (envoi d'images) :
+   `create policy "articles_img_select" on storage.objects for select to authenticated using (bucket_id = 'articles');`
+   (lecture seule sur un bucket déjà public ; écritures toujours réservées à l'admin).
+
+### Inchangé (volontairement)
+- Triggers de verrouillage et politiques RLS existants non modifiés.
+
 ## [2.1.0] — 2026-12-04
 ### Phase 0 — Préparation
 - Ajout des icônes PWA manquantes `icon-192.png` et `icon-512.png` (référencées par `manifest.json`).

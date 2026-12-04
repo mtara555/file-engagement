@@ -1,7 +1,7 @@
 const CACHE = 'file-engagement-v3';
 const ASSETS = [
     './', './index.html', './dashboard.html', './saisie.html', './validation.html', './profil.html',
-    './campagnes.html', './engagement.html', './consolide.html', './campagne.css', './campagne-common.js',
+    './campagnes.html', './engagement.html', './consolide.html', './images.html', './referentiels.html', './campagne.css', './campagne-common.js',
     './config.js', './manifest.json'
 ];
 

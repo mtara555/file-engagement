@@ -124,6 +124,26 @@ async function parseRDC(file) {
     head.forEach((x, i) => { if (i >= 13 && x === 'COLIS' && labels[i]) blocks.push({ col: i, label: String(labels[i]).trim() }); });
     return { sheet, articles, blocks, rows, rowOf };
 }
+/* Modèle simple d'engagement : en-têtes GENCODE / CODE INTERNE / DESIGNATION / COLIS (une seule colonne COLIS) */
+async function parseSimple(file) {
+    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+    const order = [...wb.SheetNames].sort((a, b) => (norm(b) === 'ENGAGEMENT') - (norm(a) === 'ENGAGEMENT'));
+    for (const sh of order) {
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[sh], { header: 1, raw: true, defval: null });
+        const h = rows.findIndex(r => r.some(c => norm(c) === 'COLIS') && r.some(c => ['GENCODE', 'CODE INTERNE', 'CODE ARTICLE'].includes(norm(c))));
+        if (h < 0) continue;
+        const hd = rows[h].map(norm), ci = n => hd.indexOf(n);
+        const C = { g: ci('GENCODE'), ci: ci('CODE INTERNE') >= 0 ? ci('CODE INTERNE') : ci('CODE ARTICLE'), lib: hd.findIndex(x => x === 'DESIGNATION' || x.startsWith('LIBELLE')), colis: ci('COLIS') };
+        const out = [];
+        for (let i = h + 1; i < rows.length; i++) {
+            const r = rows[i]; const g = C.g >= 0 ? r[C.g] : null, c = C.ci >= 0 ? r[C.ci] : null; if (g == null && c == null) continue;
+            const raw = r[C.colis]; if (raw == null || raw === '') continue;
+            out.push({ line: i + 1, g: g != null ? String(g).trim() : '', ci: c != null ? String(c).trim() : '', lib: C.lib >= 0 ? String(r[C.lib] ?? '') : '', raw, colis: Number(raw) });
+        }
+        return { simple: true, sheet: sh, rows: out };
+    }
+    return null;
+}
 function colisFromBlock(parsed, col) {
     const m = {};
     for (const a of parsed.articles) {

@@ -1,1 +1,26 @@
-# file-engagement
+# File Engagement — Marjane (module Campagnes)
+
+PWA statique (GitHub Pages) + Supabase. Montants en **DH**.
+
+## Pages
+| Page | Rôle | Usage |
+|---|---|---|
+| `campagnes.html` | admin | Campagnes, articles, import du modèle RDC 2027, images, rayon |
+| `images.html` | admin | Import d'images en lot (nom de fichier = EAN ou code interne) |
+| `referentiels.html` | admin | Régions et rayons (créer, modifier, désactiver) |
+| `engagement.html` | magasin / admin | Saisie des colis, brouillon, validation, import/export Excel |
+| `consolide.html` | admin, contrôleur, directeur, acheteur | Suivi, totaux, graphiques, filtres région/rayon, export |
+| `dashboard.html`, `saisie.html`, `validation.html` | ancien module budgets | inchangé |
+
+## Installation
+1. Renseigner `config.js` (URL Supabase + clé publiable `sb_publishable_…`). Ne jamais mettre `service_role`.
+2. Exécuter dans Supabase (SQL Editor), dans l'ordre : `sql/10_campagnes.sql`, `sql/11_images_articles.sql`, `sql/12_regions_rayons.sql`.
+3. Compte magasin : Authentication > Users > Add user, puis rôle `consultation` + magasin (écran Utilisateurs du tableau de bord) ou `select public.lier_compte_magasin('email', 'CODE_MAGASIN');`.
+4. GitHub Pages : Settings > Pages > Deploy from a branch (`main`, `/ (root)`). Pas de workflow, pas de secrets.
+
+## Modèles Excel
+- `modeles/MODELE_IMPORT_ENGAGEMENT.xlsx` : en-têtes GENCODE, CODE INTERNE, DESIGNATION, COLISAGE, PA HT (DH), **COLIS**.
+- Le fichier RDC 2027 d'origine (un bloc COLIS par magasin) reste importable.
+
+## Sécurité
+RLS activée sur toutes les tables `campagne_*` ; verrouillage à la date de fin et après validation fait par triggers côté serveur ; vues en `security_invoker`.

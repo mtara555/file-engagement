@@ -53,6 +53,7 @@ function renderTopbar(active) {
     const links = [];
     if (!ME.isGlobal || ME.isAdmin) links.push(['engagement.html', 'Mes engagements']);
     if (ME.isAdmin) links.push(['campagnes.html', 'Campagnes & articles']);
+    if (ME.isAdmin) links.push(['images.html', 'Images en lot'], ['referentiels.html', 'Régions & rayons']);
     if (ME.isGlobal) links.push(['consolide.html', 'Consolidé & exports']);
     if (['admin', 'controleur'].includes(ME.role)) links.push(['dashboard.html', 'Tableau de bord']);
     const el = document.getElementById('topbar');

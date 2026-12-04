@@ -13,7 +13,7 @@
       <span id="st-badge"></span><span class="grow"></span>
       <button class="btn ghost" onclick="document.getElementById('xl').click()" id="b-imp">⬆ Importer Excel</button>
       <input type="file" id="xl" accept=".xlsx,.xlsm,.xls" class="hide" onchange="importXlsx(this)">
-      <button class="btn ghost" onclick="exportXlsx()">⬇ Export Excel</button>
+      <button class="btn ghost" onclick="exportXlsx()">⬇ Export / modèle Excel</button>
     </div>
     <div id="banner"></div>
     <div class="row">
@@ -152,6 +152,21 @@ async function reopen() {
 async function importXlsx(inp) {
   const f = inp.files[0]; inp.value = ''; if (!f) return; toast('Lecture du fichier…');
   try {
+    const sm = await parseSimple(f);
+    if (sm) {
+      parsed = sm; const idx = {}, k = s => String(s ?? '').trim().toUpperCase().replace(/\s+/g, ''), nz = s => s.replace(/^0+/, '');
+      arts.forEach(a => [a.gencode, a.code_interne, a.cle].forEach(x => { const y = k(x); if (y) { idx[y] ??= a; idx[nz(y)] ??= a; } }));
+      parsed.ok = {}; parsed.bad = [];
+      for (const r of sm.rows) {
+        const a = idx[k(r.g)] || idx[nz(k(r.g))] || idx[k(r.ci)] || idx[nz(k(r.ci))];
+        if (!a) { parsed.bad.push(`Ligne ${r.line} : article introuvable (${r.g || r.ci})`); continue; }
+        if (!Number.isInteger(r.colis) || r.colis < 0) { parsed.bad.push(`Ligne ${r.line} : COLIS invalide (« ${r.raw} »)`); continue; }
+        parsed.ok[a.id] = r.colis;
+      }
+      $('imp-info').innerHTML = `Modèle d'engagement détecté (feuille « ${esc(sm.sheet)} ») : <b>${Object.keys(parsed.ok).length}</b> ligne(s) reconnue(s), <b>${parsed.bad.length}</b> à vérifier.`;
+      $('imp-pick').innerHTML = parsed.bad.length ? `<div style="max-height:160px;overflow:auto;font-size:12px;color:#b00">${parsed.bad.slice(0, 50).map(esc).join('<br>')}</div>` : '';
+      $('m-imp').classList.add('on'); return;
+    }
     parsed = await parseRDC(f);
     const nom = ME.isAdmin ? mags.find(m => String(m.id) === String($('s-mag').value))?.nom : ME.magasin?.nom;
     pickBlock = matchBlock(parsed.blocks, nom);
@@ -161,6 +176,7 @@ async function importXlsx(inp) {
   } catch (e) { toast(e.message, 'err'); }
 }
 function applyImport() {
+  if (parsed?.simple) { vals = {}; for (const [id, v] of Object.entries(parsed.ok)) if (v > 0) vals[id] = v; $('m-imp').classList.remove('on'); render(); return toast(`${Object.keys(vals).length} articles appliqués — pensez à enregistrer`, 'ok'); }
   const m = colisFromBlock(parsed, parseInt($("blk").value)); let n = 0, miss = 0; vals = {};
   const byCle = {}; arts.forEach(a => byCle[a.cle] = a);
   for (const [cle, v] of Object.entries(m)) { if (byCle[cle]) { vals[byCle[cle].id] = v; n++; } else miss++; }
@@ -170,7 +186,7 @@ function applyImport() {
 
 function exportXlsx() {
   const c = camp(), nom = ME.isAdmin ? mags.find(m => String(m.id) === String($('s-mag').value))?.nom : ME.magasin?.nom;
-  const rows = [['GENCODE', 'CODE INTERNE', 'LIBELLE ARTICLES', 'DEP', 'UB', 'ETAT', 'COLISAGE', 'PA HT (DH)', 'COLIS', 'QUANTITE', 'VAL ACHAT (DH)']];
+  const rows = [['GENCODE', 'CODE INTERNE', 'DESIGNATION', 'DEP', 'UB', 'ETAT', 'COLISAGE', 'PA HT (DH)', 'COLIS', 'QUANTITE', 'VAL ACHAT (DH)']];
   for (const a of arts) { const v = vals[a.id] || 0; rows.push([a.gencode, a.code_interne, a.designation, a.dep, a.ub, a.etat, a.colisage, a.pa_ht, v || '', v ? v * a.colisage : '', v && a.pa_ht ? +(v * a.colisage * a.pa_ht).toFixed(2) : '']); }
   const ws = XLSX.utils.aoa_to_sheet([[`Engagement ${c.code} — ${nom}`], [], ...rows]); ws['!cols'] = [14, 12, 48, 12, 24, 8, 9, 9, 8, 10, 12].map(w => ({ wch: w }));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Engagement');

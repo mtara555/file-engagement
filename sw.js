@@ -1,4 +1,4 @@
-const CACHE = 'file-engagement-v3';
+const CACHE = 'file-engagement-v4';
 const ASSETS = [
     './', './index.html', './dashboard.html', './saisie.html', './validation.html', './profil.html',
     './campagnes.html', './engagement.html', './consolide.html', './images.html', './referentiels.html', './campagne.css', './campagne-common.js',
@@ -21,11 +21,13 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
     if (e.request.method !== 'GET') return;
+    // On ne met en cache que les fichiers de l'application (même origine) :
+    // jamais les réponses Supabase (données privées des magasins).
+    if (new URL(e.request.url).origin !== self.location.origin) return;
     e.respondWith(
         fetch(e.request)
             .then(res => {
-                const clone = res.clone();
-                caches.open(CACHE).then(c => c.put(e.request, clone));
+                if (res.ok) { const clone = res.clone(); caches.open(CACHE).then(c => c.put(e.request, clone)); }
                 return res;
             })
             .catch(() => caches.match(e.request))

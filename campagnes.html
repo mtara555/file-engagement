@@ -42,6 +42,7 @@
   <label class="f">Désignation *</label><input id="a-des" style="width:100%">
   <div class="row"><div class="grow"><label class="f">DEP</label><input id="a-dep" style="width:100%"></div>
     <div class="grow"><label class="f">Sous-famille (UB)</label><input id="a-ub" style="width:100%"></div></div>
+  <label class="f">Rayon</label><select id="a-ray" style="width:100%"><option value="">—</option></select>
   <div class="row"><div class="grow"><label class="f">État</label><select id="a-etat" style="width:100%"><option value="">—</option><option>A</option><option>F</option><option>NOUVEAU</option></select></div>
     <div class="grow"><label class="f">Colisage *</label><input type="number" min="1" id="a-cond" style="width:100%" value="1"></div>
     <div class="grow"><label class="f">PA HT (DH)</label><input type="number" min="0" step="0.0001" id="a-pa" style="width:100%"></div></div>
@@ -137,11 +138,15 @@ async function toggleArt(id, v) {
   const { error } = await db.from('campagne_articles').update({ actif: v }).eq('id', id);
   if (error) return toast(error.message, 'err'); arts.find(a => a.id === id).actif = v; renderArts();
 }
-function openArt(id) {
+let rayList = null;
+async function loadRay() { if (rayList) return; const { data } = await db.from('rayons').select('id,libelle,actif').order('libelle'); rayList = data || []; }
+async function openArt(id) {
   if (!cur) return toast('Choisissez une campagne', 'err');
+  await loadRay();
   editArt = id ? arts.find(a => a.id === id) : null; const a = editArt || {};
   $('a-g').value = a.gencode || ''; $('a-ci').value = a.code_interne || ''; $('a-des').value = a.designation || '';
   $('a-dep').value = a.dep || ''; $('a-ub').value = a.ub || ''; $('a-etat').value = a.etat || ''; $('a-cond').value = a.colisage || 1; $('a-pa').value = a.pa_ht ?? '';
+  $('a-ray').innerHTML = '<option value="">—</option>' + rayList.filter(r => r.actif !== false || String(r.id) === String(a.rayon_id)).map(r => `<option value="${r.id}">${esc(r.libelle)}</option>`).join(''); $('a-ray').value = a.rayon_id || '';
   imgFile = null; rmFlag = false; $('a-img').value = ''; showPrev(a.image_url);
   $('m-art').classList.add('on');
 }
@@ -159,7 +164,7 @@ async function saveArt() {
   if (!des) return toast('Désignation obligatoire', 'err'); if (!g && !ci) return toast('EAN ou code interne obligatoire', 'err');
   if (!(cond > 0)) return toast('Colisage ≥ 1', 'err');
   const row = { campagne_id: cur.id, cle: g || 'CI' + ci, gencode: g || null, code_interne: ci || null, designation: des,
-    dep: $('a-dep').value.trim() || null, ub: $('a-ub').value.trim() || null, etat: $('a-etat').value || null, colisage: cond,
+    dep: $('a-dep').value.trim() || null, ub: $('a-ub').value.trim() || null, etat: $('a-etat').value || null, rayon_id: $('a-ray').value || null, colisage: cond,
     pa_ht: $('a-pa').value === '' ? null : parseFloat($('a-pa').value) };
   if (imgFile) {
     try {

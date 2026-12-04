@@ -1,8 +1,9 @@
-const CACHE = 'file-engagement-v4';
+const CACHE = 'file-engagement-v5';
 const ASSETS = [
     './', './index.html', './dashboard.html', './saisie.html', './validation.html', './profil.html',
     './campagnes.html', './engagement.html', './consolide.html', './images.html', './referentiels.html', './campagne.css', './campagne-common.js',
-    './config.js', './manifest.json'
+    './js/engagement.js', './js/campagnes.js', './js/consolide.js', './js/images.js', './js/referentiels.js',
+    './config.js', './manifest.json', './icon-192.png', './icon-512.png'
 ];
 
 self.addEventListener('install', e => {

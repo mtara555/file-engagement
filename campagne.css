@@ -55,3 +55,8 @@ td input.q.has { border-color:var(--green); }
 .thumb { width:44px; height:44px; object-fit:cover; border-radius:8px; border:1px solid #dde; background:#f3f4f8; cursor:zoom-in; vertical-align:middle; }
 .noimg { display:inline-flex; width:44px; height:44px; align-items:center; justify-content:center; border-radius:8px; border:1px dashed #bbc; color:#99a; font-size:18px; }
 #zoom img { max-width:92vw; max-height:88vh; border-radius:12px; background:#fff; }
+
+/* Phase 2 — états de chargement / modifications non enregistrées */
+.btn.busy { opacity:.65; pointer-events:none; }
+.dirty-flag { color:#92400E; background:#FFFBEB; border:1px solid var(--amber); border-radius:999px; padding:3px 10px; font-weight:700; font-size:12px; }
+.btn.attn { border-color:var(--amber); box-shadow:0 0 0 3px rgba(245,158,11,.25); }

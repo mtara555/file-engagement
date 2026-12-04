@@ -11,9 +11,60 @@ const today = () => new Date(new Date().toLocaleString('en-US', { timeZone: 'Afr
 function toast(msg, type = '') {
     let t = document.getElementById('toast');
     if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
-    t.className = type; t.textContent = msg; t.style.display = 'block';
-    clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 3800);
+    t.setAttribute('role', type === 'err' ? 'alert' : 'status');
+    const icon = type === 'err' ? '✖ ' : type === 'ok' ? '✔ ' : '';
+    t.className = type; t.textContent = icon + msg; t.style.display = 'block';
+    clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', type === 'err' ? 7000 : 3800);
 }
+
+/* T2.3 — message d'erreur lisible (réseau, session, droits, doublon…). Le détail technique reste dans la console. */
+function humanError(e, contexte) {
+    const raw = String((e && (e.message || e.error_description)) || e || 'Erreur inconnue');
+    const code = e && e.code;
+    console.error('[File Engagement]' + (contexte ? ' ' + contexte : ''), e);
+    if (!navigator.onLine || /failed to fetch|networkerror|load failed|network request failed/i.test(raw))
+        return 'Connexion impossible : vérifiez votre réseau puis réessayez. Ce qui est affiché à l\'écran n\'est pas perdu.';
+    if (code === 'PGRST301' || /jwt expired|invalid jwt/i.test(raw))
+        return 'Session expirée : enregistrez si possible, puis reconnectez-vous.';
+    if (code === '42501' || /row-level security|permission denied/i.test(raw))
+        return 'Accès refusé par la base de données (droits insuffisants pour cette action). Contactez l\'administrateur si le problème persiste.';
+    if (code === '23505') return 'Cet enregistrement existe déjà (doublon).';
+    if (code === '23503') return 'Action impossible : cet élément est lié à d\'autres données.';
+    if (code === '42P01' || code === 'PGRST205' || code === 'PGRST202' || /does not exist|schema cache/i.test(raw))
+        return 'Élément introuvable côté base (script SQL non exécuté ?) : ' + raw;
+    if (/statement timeout|timeout/i.test(raw)) return 'Le serveur met trop de temps à répondre : réessayez dans un instant.';
+    return raw; // messages métier des triggers (campagne fermée, engagement validé…) déjà en français
+}
+
+/* T2.2 — bouton occupé pendant une action asynchrone (évite les doubles clics, affiche l'état) */
+async function withBusy(btn, label, fn) {
+    const el = typeof btn === 'string' ? document.getElementById(btn) : btn;
+    if (!el) return fn();
+    if (el.dataset.busy) return;
+    const old = el.textContent; el.dataset.busy = '1'; el.classList.add('busy'); el.textContent = '⏳ ' + label;
+    try { return await fn(); }
+    finally { delete el.dataset.busy; el.classList.remove('busy'); el.textContent = old; }
+}
+
+/* T2.5 — réouverture d'un engagement : motif obligatoire, journalisé côté serveur (sql/13_reouverture_motif.sql) */
+async function rouvrirEngagement(id) {
+    if (!ME?.isAdmin) { toast('Réservé à l\'administrateur', 'err'); return false; }
+    const m = prompt('Motif de la réouverture (obligatoire, 5 caractères minimum) :');
+    if (m === null) return false;
+    const motif = m.trim();
+    if (motif.length < 5) { toast('Motif obligatoire (5 caractères minimum)', 'err'); return false; }
+    let { error } = await db.rpc('rouvrir_engagement', { p_id: id, p_motif: motif });
+    if (error && (error.code === 'PGRST202' || /could not find the function/i.test(error.message || ''))) {
+        if (!confirm('Le script sql/13_reouverture_motif.sql n\'est pas installé : le motif ne sera pas enregistré dans le journal.\nRouvrir quand même ?')) return false;
+        ({ error } = await db.from('campagne_engagements').update({ statut: 'brouillon' }).eq('id', id));
+    }
+    if (error) { toast(humanError(error, 'réouverture'), 'err'); return false; }
+    toast('Engagement rouvert', 'ok'); return true;
+}
+
+/* T2.3 — retour d'état réseau */
+window.addEventListener('offline', () => toast('Vous êtes hors ligne : les enregistrements sont impossibles.', 'err'));
+window.addEventListener('online', () => toast('Connexion rétablie', 'ok'));
 
 /* Lecture paginée (PostgREST limite à 1000 lignes) */
 async function fetchAll(buildQuery) {
@@ -79,7 +130,7 @@ function forcePasswordChange() {
         if (a.length < 8) return toast('8 caractères minimum', 'err');
         if (a !== b) return toast('Les deux mots de passe diffèrent', 'err');
         const { error } = await db.auth.updateUser({ password: a });
-        if (error) return toast(error.message, 'err');
+        if (error) return toast(humanError(error), 'err');
         await db.from('profiles').update({ doit_changer_mdp: false }).eq('id', ME.id);
         bg.remove(); toast('Mot de passe modifié', 'ok');
     };

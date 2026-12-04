@@ -67,9 +67,7 @@ function charts() {
   mk('c-ray', { type: 'doughnut', data: { labels: tr.map(x => x[0]), datasets: [{ data: tr.map(x => Math.round(x[1])), backgroundColor: tr.map((_, i) => pal[i % pal.length]) }] }, options: { plugins: { legend: { position: 'bottom' } } } });
 }
 async function reopen(id) {
-  if (!confirm('Rouvrir cet engagement ? Le magasin pourra de nouveau le modifier.')) return;
-  const { error } = await db.from('campagne_engagements').update({ statut: 'brouillon' }).eq('id', id);
-  if (error) return toast(error.message, 'err'); toast('Engagement rouvert', 'ok'); load();
+  if (await rouvrirEngagement(id)) load();
 }
 /* Export consolidé : feuille « Consolidé » au format du modèle (infos article + bloc COLIS par magasin), + suivi + totaux */
 function exportConso() {

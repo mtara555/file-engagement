@@ -56,7 +56,7 @@ async function one(it) {
     const url = db.storage.from('articles').getPublicUrl(path).data.publicUrl;
     const { error: de } = await db.from('campagne_articles').update({ image_url: url }).eq('id', a.id); if (de) throw de;
     a.image_url = url; it.st = 'ok';
-  } catch (e) { it.st = 'err'; it.msg = e.message || String(e); }
+  } catch (e) { it.st = 'err'; it.msg = humanError(e, 'image en lot'); }
 }
 async function start() {
   const todo = items.filter(i => i.st === 'wait'); if (!todo.length || busy) return;

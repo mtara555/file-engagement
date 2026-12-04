@@ -14,7 +14,7 @@ PWA statique (GitHub Pages) + Supabase. Montants en **DH**.
 
 ## Installation
 1. Renseigner `config.js` (URL Supabase + clé publiable `sb_publishable_…`). Ne jamais mettre `service_role`.
-2. Exécuter dans Supabase (SQL Editor), dans l'ordre : `sql/10_campagnes.sql`, `sql/11_images_articles.sql`, `sql/12_regions_rayons.sql`.
+2. Exécuter dans Supabase (SQL Editor), dans l'ordre : `sql/10_campagnes.sql`, `sql/11_images_articles.sql`, `sql/12_regions_rayons.sql`, `sql/13_reouverture_motif.sql`. Audit en lecture seule : `sql/90_audit_rls.sql`.
 3. Compte magasin : Authentication > Users > Add user, puis rôle `consultation` + magasin (écran Utilisateurs du tableau de bord) ou `select public.lier_compte_magasin('email', 'CODE_MAGASIN');`.
 4. GitHub Pages : Settings > Pages > Deploy from a branch (`main`, `/ (root)`). Pas de workflow, pas de secrets.
 
@@ -30,3 +30,4 @@ RLS activée sur toutes les tables `campagne_*` ; verrouillage à la date de fin
 - `campagne-common.js` : outils partagés (auth, topbar, toast, `fetchAll`, import Excel, `resizeImg`, `$`).
 - Ordre de chargement dans chaque page : supabase-js → librairies → `config.js` → `campagne-common.js` → `js/<page>.js`.
 - Historique des changements : `CHANGELOG.md`.
+- Documentation : `docs/RLS_AUDIT.md`, `docs/CHECKLIST_NON_REGRESSION.md`.

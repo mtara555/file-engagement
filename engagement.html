@@ -18,10 +18,10 @@
     <div id="banner"></div>
     <div class="row">
       <input id="q" class="grow" placeholder="Rechercher (EAN, code, désignation)…" oninput="render()">
-      <select id="f-ub" onchange="render()"><option value="">Toutes sous-familles (UB)</option></select>
-      <select id="f-sel" onchange="render()"><option value="">Tous les articles</option><option value="1">Saisis uniquement</option><option value="0">Non saisis</option></select>
-      <select id="f-img" onchange="render()"><option value="">Avec / sans image</option><option value="1">Avec image</option><option value="0">Sans image</option></select>
-      <select id="f-tri" onchange="render()"><option value="">Ordre de la campagne</option><option value="des">Désignation A-Z</option><option value="val">Valeur saisie (décroissante)</option><option value="pa">Prix d'achat (décroissant)</option></select>
+      <select id="f-ub" onchange="render()"><option value="">Toutes UB</option></select>
+      <select id="f-sel" onchange="render()"><option value="">Tous articles</option><option value="1">Saisis uniquement</option><option value="0">Non saisis</option></select>
+      <select id="f-img" onchange="render()"><option value="">Image : toutes</option><option value="1">Avec image</option><option value="0">Sans image</option></select>
+      <select id="f-tri" onchange="render()"><option value="">Tri : campagne</option><option value="des">Désignation A-Z</option><option value="val">Valeur saisie (décroissante)</option><option value="pa">Prix d'achat (décroissant)</option></select>
     </div>
     <div class="tablewrap"><table class="cards"><thead><tr><th></th><th>EAN</th><th>Désignation</th><th class="hide-sm">UB</th><th class="n">Colisage</th>
       <th class="n hide-sm">PA HT (DH)</th><th class="n">Colis</th><th class="n">Quantité</th><th class="n hide-sm">Valeur (DH)</th></tr></thead><tbody id="body"></tbody></table></div>

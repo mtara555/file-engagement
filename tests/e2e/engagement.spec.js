@@ -1,0 +1,56 @@
+const { test, expect } = require('@playwright/test');
+const { setup } = require('./helpers');
+const { plus } = require('./fixtures');
+const qty = (page, i) => page.locator('input.q').nth(i);
+
+test('saisie magasin : pastille « non enregistré » puis sauvegarde automatique du brouillon (T2.1 / T3.1)', async ({ page }) => {
+  await page.clock.install();
+  const { calls } = await setup(page, { role: 'magasin' });
+  await page.goto('/engagement.html'); await expect(page.locator('input.q')).toHaveCount(6);
+  await qty(page, 1).fill('4'); await qty(page, 1).press('Tab');
+  await expect(page.locator('#dirty')).toBeVisible(); await expect(page.locator('#dirty')).toContainText('1 modification');
+  await page.clock.runFor(16000);
+  await expect(page.locator('#autosave')).toContainText('automatiquement');
+  await expect(page.locator('#dirty')).toBeHidden();
+  const up = calls.find(c => c.table === 'campagne_lignes' && c.method === 'POST');
+  expect(up.body).toEqual([{ engagement_id: 'new-campagne_engagements', article_id: 'a1', colis: 4 }]);
+  expect(calls.some(c => c.table === 'campagne_engagements' && c.method === 'POST')).toBeTruthy();
+});
+
+test('engagement validé : saisie verrouillée pour le magasin, aucune sauvegarde auto', async ({ page }) => {
+  const { calls } = await setup(page, { role: 'magasin', data: { campagne_engagements: [{ id: 'e2', campagne_id: 'c1', magasin_id: 'm2', statut: 'engage', engage_le: new Date().toISOString() }], campagne_lignes: [{ engagement_id: 'e2', article_id: 'a0', colis: 2 }] } });
+  await page.goto('/engagement.html'); await expect(page.locator('#banner')).toContainText('Engagement validé');
+  await expect(qty(page, 0)).toBeDisabled(); await expect(page.locator('#b-reopen')).toBeHidden();
+  expect(calls.filter(c => c.method !== 'GET' && c.table)).toHaveLength(0);
+});
+
+test('campagne fermée : saisie bloquée pour un non-admin', async ({ page }) => {
+  await setup(page, { role: 'magasin', data: { campagnes: [{ id: 'c1', code: 'RDC2027', libelle: 'Campagne ESC 2027', statut: 'ouverte', date_debut: plus(-60), date_fin: plus(-5), created_at: '2026-11-01T00:00:00Z' }] } });
+  await page.goto('/engagement.html'); await expect(page.locator('input.q').first()).toBeDisabled();
+});
+
+test('validation : choix du rayon puis transfert vers le Budget (v2.5)', async ({ page }) => {
+  const { calls } = await setup(page, { role: 'magasin', data: { rpc: { transferer_engagement_budget: { body: 'budget-1' } } } });
+  page.on('dialog', d => d.accept());
+  await page.goto('/engagement.html'); await expect(page.locator('input.q')).toHaveCount(6);
+  await qty(page, 0).fill('3'); await qty(page, 0).press('Tab');
+  await page.click('#b-valid'); await page.selectOption('#mr-sel', '1'); await page.click('#mr-ok');
+  await expect.poll(() => calls.find(c => c.rpc === 'transferer_engagement_budget')?.body).toEqual({ p_engagement_id: 'new-campagne_engagements', p_rayon_id: '1' });
+  expect(calls.some(c => c.method === 'PATCH' && c.table === 'campagne_engagements' && c.body.statut === 'engage')).toBeTruthy();
+});
+
+test('réouverture : réservée à l\'admin, motif obligatoire transmis au serveur (T2.5)', async ({ page }) => {
+  const { calls } = await setup(page, { role: 'admin' });
+  page.on('dialog', d => d.type() === 'prompt' ? d.accept('erreur de saisie magasin') : d.accept());
+  await page.goto('/engagement.html'); await page.selectOption('#s-mag', 'm1');
+  await expect(page.locator('#b-reopen')).toBeVisible(); await page.click('#b-reopen');
+  await expect.poll(() => calls.find(c => c.rpc === 'rouvrir_engagement')?.body).toEqual({ p_id: 'e1', p_motif: 'erreur de saisie magasin' });
+});
+
+test('recherche plein texte multi-mots et filtres (T3.5)', async ({ page }) => {
+  await setup(page, { role: 'magasin' }); await page.goto('/engagement.html'); await expect(page.locator('input.q')).toHaveCount(6);
+  await page.fill('#q', 'bleu stylo'); await expect(page.locator('input.q')).toHaveCount(1);
+  await page.fill('#q', 'ÉCOLE trousse'); await expect(page.locator('input.q')).toHaveCount(1);
+  await page.fill('#q', ''); await page.selectOption('#f-img', '1'); await expect(page.locator('input.q')).toHaveCount(1);
+  await page.selectOption('#f-img', '0'); await expect(page.locator('input.q')).toHaveCount(5);
+});

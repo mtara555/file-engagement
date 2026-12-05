@@ -1,0 +1,19 @@
+name: Tests
+# Exécute les tests de bout en bout sur chaque Pull Request (aucun accès à Supabase : API simulée).
+# N'affecte pas le déploiement GitHub Pages.
+on:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: test-results, path: test-results/ }

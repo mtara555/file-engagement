@@ -79,7 +79,9 @@ td input.q.has { border-color:var(--green); }
   .btn { min-height:42px; padding:10px 14px; }
   .btn.sm { min-height:36px; }
   .tabs button { padding:9px 14px; }
-  .row > select, .row > input:not([type=checkbox]):not([type=file]) { flex:1 1 100%; min-width:0; }
+  .row > input:not([type=checkbox]):not([type=file]) { flex:1 1 100%; min-width:0; }
+  .row > select { flex:1 1 calc(50% - 6px); min-width:0; }   /* filtres : 2 par ligne pour laisser la place aux articles */
+  #s-camp, #s-mag { flex-basis:100%; }
   .row > .btn { flex:1 1 auto; }
   .grow { min-width:0; }
   .kpis { grid-template-columns:repeat(2, 1fr); gap:8px; }

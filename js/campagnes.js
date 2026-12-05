@@ -60,9 +60,9 @@ async function selCamp(id) {
   renderArts(); $('art-card').scrollIntoView({ behavior: 'smooth' });
 }
 function renderArts() {
-  const q = norm($('q').value), ub = $('f-ub').value, ac = $('f-actif').value;
+  const ub = $('f-ub').value, ac = $('f-actif').value;
   const list = arts.filter(a => (!ub || a.ub === ub) && (ac === '' || (ac === '1') === a.actif) &&
-    (!q || norm([a.gencode, a.code_interne, a.designation].join(' ')).includes(q)));
+    matchAll([a.gencode, a.code_interne, a.designation, a.ub].join(' '), $('q').value));
   $('art-count').textContent = list.length + ' / ' + arts.length + ' articles';
   $('art-body').innerHTML = list.slice(0, 400).map(a => `<tr style="${a.actif ? '' : 'opacity:.5'}">
     <td><input type="checkbox" ${a.actif ? 'checked' : ''} onchange="toggleArt('${a.id}',this.checked)"></td>

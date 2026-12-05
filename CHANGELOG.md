@@ -2,6 +2,11 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage sémantique.
 
+## [2.5.1] — 2026-12-04
+### Correctif — liens des e-mails (confirmation, mot de passe oublié)
+- Les liens redirigeaient vers `https://<compte>.github.io/` (404) au lieu de `https://<compte>.github.io/<dépôt>/`. `emailRedirectTo` ajouté à la création d'utilisateur (`dashboard.html`) et `redirectTo` corrigé (`index.html`, `dashboard.html`) : l'adresse est maintenant calculée depuis la page courante.
+- **À faire côté Supabase** : Authentication > URL Configuration → Site URL = `https://<compte>.github.io/<dépôt>/` et ajout de cette adresse dans « Redirect URLs ».
+
 ## [2.5.0] — 2026-12-04
 ### Transfert automatique Campagne → Budgets
 - À la validation d'un engagement de campagne, l'utilisateur **choisit un rayon** dans la liste, puis l'engagement est créé dans le module Budgets (table `engagements`) au statut `en_attente` (soumis pour validation), avec journal `validations`.

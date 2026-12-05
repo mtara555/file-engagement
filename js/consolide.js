@@ -1,4 +1,4 @@
-let camps = [], suiviAll = [], lignes = [], arts = [], engs = {}, magReg = {}, rayName = {}, chs = {};
+let camps = [], suiviAll = [], lignes = [], arts = [], engs = {}, magReg = {}, rayName = {}, regNom = {}, chs = {};
 (async () => {
   if (!await requireAuth('consolide.html')) return;
   if (!ME.isGlobal) { location.href = 'engagement.html'; return; }
@@ -15,6 +15,7 @@ async function load() {
     fetchAll(() => db.from('campagne_articles').select('*').eq('campagne_id', id).eq('actif', true).order('ordre'))]);
   const { data: e } = await db.from('campagne_engagements').select('id,magasin_id').eq('campagne_id', id); engs = {}; (e || []).forEach(x => engs[x.magasin_id] = x.id);
   const [{ data: rg }, { data: mg }, { data: ry }] = await Promise.all([db.from('regions').select('id,nom').order('nom'), db.from('magasins').select('id,region_id'), db.from('rayons').select('id,libelle').order('libelle')]);
+  regNom = {}; (rg || []).forEach(r => regNom[r.id] = r.nom);
   magReg = {}; (mg || []).forEach(m => magReg[m.id] = m.region_id); rayName = {}; (ry || []).forEach(r => rayName[r.id] = r.libelle);
   const keep = ['f-reg', 'f-ray'].map(i => $(i).value);
   $('f-reg').innerHTML = '<option value="">Toutes régions</option>' + (rg || []).map(r => `<option value="${r.id}">${esc(r.nom)}</option>`).join('');

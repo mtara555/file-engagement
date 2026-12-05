@@ -2,6 +2,12 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage sémantique.
 
+## [2.7.0] — 2026-12-04
+### Rapport PDF des engagements validés (page Consolidé)
+- Bouton « 📄 Rapport PDF » : page de synthèse (statistiques clés + total par région + **total enseigne**), 4 graphiques (valeur par région, statut des magasins, top magasins, valeur par rayon), détail **par magasin groupé par région** avec total de chaque région et magasins sans engagement validé, total général, top 20 articles ; pagination et date de génération.
+- Indépendant des filtres de la page (toutes régions, engagements validés uniquement) ; bibliothèques jsPDF + jspdf-autotable (CDN) ; aucun changement SQL.
+- Cache `file-engagement-v12`.
+
 ## [2.6.0] — 2026-12-04
 ### Images partagées entre campagnes
 - Envoi d'images en lot : chaque image liée est aussi copiée sur les articles de **mêmes codes** (clé, EAN ou code interne) des autres campagnes (uniquement ceux sans image, ou tous si « Remplacer les images existantes » est coché).

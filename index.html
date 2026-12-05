@@ -236,7 +236,7 @@ async function resetPassword() {
     const email = document.getElementById('email').value.trim();
     if (!email) { showMsg('Entrez votre email d\'abord.', 'error'); return; }
     const { error } = await db.auth.resetPasswordForEmail(email, {
-        redirectTo: window.location.origin + '/index.html'
+        redirectTo: new URL('index.html', window.location.href).href
     });
     if (error) showMsg('Erreur lors de l\'envoi.', 'error');
     else showMsg('Email de réinitialisation envoyé !', 'success');

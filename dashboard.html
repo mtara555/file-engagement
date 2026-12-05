@@ -1361,7 +1361,7 @@ async function saveUser() {
 
         const { data, error } = await db.auth.signUp({
             email, password,
-            options: { data: { nom, role } }
+            options: { data: { nom, role }, emailRedirectTo: new URL('index.html', window.location.href).href }
         });
 
         if (error) { showAlert('Erreur : ' + error.message, 'error'); return; }
@@ -1655,7 +1655,7 @@ async function resetMdp(email) {
     if (!email || email.length < 5) { alert('Email introuvable pour cet utilisateur.'); return; }
     if (!confirm(`Envoyer un email de réinitialisation à :\n${email} ?`)) return;
     const { error } = await db.auth.resetPasswordForEmail(email, {
-        redirectTo: window.location.origin + '/index.html'
+        redirectTo: new URL('index.html', window.location.href).href
     });
     if (error) alert('Erreur : ' + error.message);
     else alert('✅ Email de réinitialisation envoyé à ' + email);

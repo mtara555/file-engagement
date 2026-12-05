@@ -36,8 +36,8 @@ function render() {
     <div class="kpi"><b>${nf(ls.reduce((s, l) => s + l.colis, 0))}</b><span>Colis</span></div>
     <div class="kpi"><b>${nf(ls.reduce((s, l) => s + Number(l.valeur), 0))} DH</b><span>Valeur d'achat</span></div>`;
   if (!$('p-graph').classList.contains('hide')) charts();
-  const fs = $('f-st').value, fm = norm($('f-mag').value);
-  $('b-suivi').innerHTML = suivi.filter(s => (!fs || s.statut === fs) && (!fm || norm(s.nom + s.code).includes(fm))).map(s => {
+  const fs = $('f-st').value;
+  $('b-suivi').innerHTML = suivi.filter(s => (!fs || s.statut === fs) && matchAll(s.nom + ' ' + s.code, $('f-mag').value)).map(s => {
     const pct = s.nb_articles ? Math.round(100 * s.nb_saisis / s.nb_articles) : 0;
     return `<tr><td><b>${esc(s.nom)}</b> <span class="muted">${esc(s.code)}</span></td><td><span class="badge b-${s.statut}">${s.statut.replace('_', ' ')}</span>${s.statut !== 'engage' && ferme && c.statut !== 'archivee' ? ' <span class="badge b-retard">en retard</span>' : ''}</td>
       <td class="n">${s.nb_saisis} / ${s.nb_articles}</td><td class="n">${nf(s.total_colis)}</td><td class="n">${nf(s.valeur, 2)}</td>
@@ -45,8 +45,8 @@ function render() {
       <td>${ME.isAdmin && s.statut === 'engage' ? `<button class="btn sm red" onclick="reopen('${engs[s.magasin_id]}')">Rouvrir</button>` : ''}</td></tr>`;
   }).join('');
   const agg = {}; ls.forEach(l => { const a = agg[l.article_id] ||= { n: 0, colis: 0, qte: 0, val: 0 }; a.n++; a.colis += l.colis; a.qte += l.qte; a.val += Number(l.valeur); });
-  const q = norm($('q').value), ub = $('f-ub').value;
-  const ray = $('f-ray').value, rows = arts.filter(a => agg[a.id] && (!ub || a.ub === ub) && (!ray || String(a.rayon_id) === ray) && (!q || norm([a.gencode, a.code_interne, a.designation].join(' ')).includes(q)));
+  const ub = $('f-ub').value;
+  const ray = $('f-ray').value, rows = arts.filter(a => agg[a.id] && (!ub || a.ub === ub) && (!ray || String(a.rayon_id) === ray) && matchAll([a.gencode, a.code_interne, a.designation, a.ub].join(' '), $('q').value));
   $('b-art').innerHTML = rows.slice(0, 500).map(a => { const g = agg[a.id]; return `<tr><td>${esc(a.gencode || a.code_interne)}</td><td>${esc(a.designation)}</td><td>${esc(a.ub)}</td><td class="n">${g.n}</td><td class="n">${nf(g.colis)}</td><td class="n">${nf(g.qte)}</td><td class="n">${nf(g.val, 2)}</td></tr>`; }).join('')
     + (rows.length > 500 ? '<tr><td colspan="7" class="muted">500 premières lignes — filtrez ou exportez.</td></tr>' : '');
 }

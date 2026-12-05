@@ -58,12 +58,15 @@ async function loadEng() {
 }
 
 function render() {
-  const q = norm($('q').value), ub = $('f-ub').value, sel = $('f-sel').value, L = locked();
+  const q = $('q').value, ub = $('f-ub').value, sel = $('f-sel').value, im = $('f-img').value, tri = $('f-tri').value, L = locked();
   const list = arts.filter(a => (!ub || a.ub === ub) && (sel === '' || (sel === '1') === !!vals[a.id]) &&
-    (!q || norm([a.gencode, a.code_interne, a.designation].join(' ')).includes(q)));
+    (!im || (im === '1') === !!a.image_url) && matchAll([a.gencode, a.code_interne, a.designation, a.ub].join(' '), q));
+  if (tri === 'des') list.sort((x, y) => norm(x.designation).localeCompare(norm(y.designation)));
+  else if (tri === 'val') list.sort((x, y) => (vals[y.id] || 0) * y.colisage * (y.pa_ht || 0) - (vals[x.id] || 0) * x.colisage * (x.pa_ht || 0));
+  else if (tri === 'pa') list.sort((x, y) => (y.pa_ht || 0) - (x.pa_ht || 0));
   $('body').innerHTML = list.slice(0, 300).map(a => `<tr><td>${a.image_url ? `<img class="thumb" loading="lazy" src="${esc(a.image_url)}" onclick="zoom('${esc(a.image_url)}')">` : '<span class="noimg">▫</span>'}</td><td>${esc(a.gencode || a.code_interne)}</td><td>${esc(a.designation)}</td>
     <td class="hide-sm">${esc(a.ub)}</td><td class="n">${a.colisage}</td><td class="n hide-sm">${a.pa_ht == null ? '—' : nf(a.pa_ht, 2)}</td>
-    <td class="n"><input class="q ${vals[a.id] ? 'has' : ''} ${vals[a.id] !== saved[a.id] ? 'dirty' : ''}" type="number" min="0" step="1" inputmode="numeric" ${L ? 'disabled' : ''}
+    <td class="n"><input data-id="${a.id}" class="q ${vals[a.id] ? 'has' : ''} ${vals[a.id] !== saved[a.id] ? 'dirty' : ''}" type="number" min="0" step="1" inputmode="numeric" ${L ? 'disabled' : ''}
       value="${vals[a.id] || ''}" onchange="setV('${a.id}',this)"></td>
     <td class="n" id="qt-${a.id}">${vals[a.id] ? nf(vals[a.id] * a.colisage) : ''}</td>
     <td class="n hide-sm" id="vl-${a.id}">${vals[a.id] && a.pa_ht ? nf(vals[a.id] * a.colisage * a.pa_ht, 2) : ''}</td></tr>`).join('') +
@@ -77,7 +80,7 @@ function setV(id, el) {
   if (v > 0) vals[id] = v; else delete vals[id];
   const a = arts.find(x => x.id === id);
   $('qt-' + id).textContent = v > 0 ? nf(v * a.colisage) : ''; $('vl-' + id).textContent = v > 0 && a.pa_ht ? nf(v * a.colisage * a.pa_ht, 2) : '';
-  el.classList.toggle('has', v > 0); el.classList.toggle('dirty', vals[id] !== saved[id]); totals();
+  el.classList.toggle('has', v > 0); el.classList.toggle('dirty', vals[id] !== saved[id]); totals(); autoSaveSoon();
 }
 /* T2.1 — modifications non enregistrées */
 function dirtyCount() {
@@ -116,22 +119,39 @@ async function save(silent) {
   if (silent) return saveCore(true);
   return withBusy('b-save', 'Enregistrement…', () => saveCore(false));
 }
+let saving = false, autoOff = false, autoT = null;
 async function saveCore(silent) {
+  for (let i = 0; saving && i < 10; i++) await new Promise(r => setTimeout(r, 500));   // attend la fin d'un enregistrement en cours
+  if (saving) return false;
+  saving = true;
   try {
     await ensureEng();
+    const snap = { ...vals };   // instantané : les saisies faites pendant l'envoi restent « non enregistrées »
     const up = [], del = [];
     for (const a of arts) {
-      if (vals[a.id] === saved[a.id]) continue;
-      if (vals[a.id]) up.push({ engagement_id: eng.id, article_id: a.id, colis: vals[a.id] }); else del.push(a.id);
+      if (snap[a.id] === saved[a.id]) continue;
+      if (snap[a.id]) up.push({ engagement_id: eng.id, article_id: a.id, colis: snap[a.id] }); else del.push(a.id);
     }
     for (let i = 0; i < up.length; i += 200) { const { error } = await db.from('campagne_lignes').upsert(up.slice(i, i + 200), { onConflict: 'engagement_id,article_id' }); if (error) throw error; }
     for (let i = 0; i < del.length; i += 100) { const { error } = await db.from('campagne_lignes').delete().eq('engagement_id', eng.id).in('article_id', del.slice(i, i + 100)); if (error) throw error; }
-    saved = { ...vals };
+    saved = snap; autoOff = false; refreshMarks();
     if (eng.statut !== 'engage') await db.from('campagne_engagements').update({ updated_at: new Date().toISOString() }).eq('id', eng.id);
     if (!silent) { toast('Brouillon enregistré', 'ok'); render(); }
     return true;
   } catch (e) { toast(humanError(e, 'engagement'), 'err'); return false; }
+  finally { saving = false; }
 }
+
+/* T3.1 — sauvegarde automatique du brouillon (15 s après la dernière saisie, et quand l'onglet passe en arrière-plan) */
+function refreshMarks() { document.querySelectorAll('input.q[data-id]').forEach(el => el.classList.toggle('dirty', vals[el.dataset.id] !== saved[el.dataset.id])); totals(); }
+function autoSaveSoon() { clearTimeout(autoT); if (!autoOff) autoT = setTimeout(autoSave, 15000); }
+async function autoSave() {
+  clearTimeout(autoT);
+  if (saving || autoOff || !eng && !camp() || locked() || dirtyCount() === 0) return;
+  if (await saveCore(true)) { const d = new Date(); $('autosave').textContent = '✔ Brouillon enregistré automatiquement à ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); }
+  else { autoOff = true; $('autosave').textContent = '⚠ Enregistrement automatique en pause : utilisez « Enregistrer le brouillon »'; }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) autoSave(); });
 async function validate() {
   const nb = Object.keys(vals).length;
   if (!nb) return toast('Aucune quantité saisie', 'err');

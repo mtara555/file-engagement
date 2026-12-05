@@ -259,3 +259,6 @@ async function propagerImages(campId, sens, remplacer) {
     }
     return data || 0;
 }
+
+/* T3.5 — recherche plein texte : tous les mots saisis doivent être présents (ordre libre, sans accents ni casse) */
+const matchAll = (hay, q) => { const t = norm(q).split(' ').filter(Boolean); if (!t.length) return true; const h = norm(hay); return t.every(w => h.includes(w)); };

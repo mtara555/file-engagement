@@ -14,6 +14,8 @@
       <button class="btn" onclick="$('files').click()">📁 Choisir les images</button>
       <input type="file" id="files" accept="image/*" multiple class="hide" onchange="pick(this.files)">
       <label><input type="checkbox" id="repl" checked onchange="analyse()"> Remplacer les images existantes</label>
+      <label title="Retire aussi le même fichier des articles de même code dans les autres campagnes"><input type="checkbox" id="del-all"> aussi dans les autres campagnes</label>
+      <button class="btn red sm" id="b-del" onclick="supprimerImages()">🗑 Supprimer les images de la campagne</button>
       <span class="grow"></span><span class="muted" id="stat-arts"></span>
     </div>
     <div id="drop" style="margin-top:10px;border:2px dashed #bbc;border-radius:12px;padding:18px;text-align:center;color:#778">

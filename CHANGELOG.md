@@ -2,6 +2,15 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage sémantique.
 
+## [2.8.0] — 2026-12-05
+### Phase 3 — Améliorations métier & UX
+- T3.1 : **sauvegarde automatique du brouillon** (15 s après la dernière saisie, et dès que l'onglet passe en arrière-plan), message « enregistré automatiquement à HH:MM », mise en pause en cas d'erreur ; l'envoi utilise un instantané des quantités (pas de perte de saisie pendant l'enregistrement) ; aucune sauvegarde auto sur un engagement validé / verrouillé.
+- T3.4 : bouton « Supprimer les images de la campagne » (confirmation en tapant SUPPRIMER), option « aussi dans les autres campagnes » ; les fichiers du Storage sont conservés (images partagées).
+- T3.5 : recherche plein texte multi-mots (ordre libre, sans accents ni casse) sur engagement, consolidé et articles ; nouveaux filtres « avec / sans image » et tris (désignation, valeur saisie, prix d'achat) sur la saisie.
+- Déjà couverts : T3.2 (rapport PDF + tableau de bord Campagnes, v2.3 / v2.7), T3.3 (compression 700 px JPEG + vignettes à l'envoi, v2.0), T3.6 (menu « Tableau de bord » / « Budgets (ancien) », v2.3).
+- Non réalisé : T3.7 (historique détaillé des quantités, optionnel).
+- Cache `file-engagement-v13`.
+
 ## [2.7.0] — 2026-12-04
 ### Rapport PDF des engagements validés (page Consolidé)
 - Bouton « 📄 Rapport PDF » : page de synthèse (statistiques clés + total par région + **total enseigne**), 4 graphiques (valeur par région, statut des magasins, top magasins, valeur par rayon), détail **par magasin groupé par région** avec total de chaque région et magasins sans engagement validé, total général, top 20 articles ; pagination et date de génération.

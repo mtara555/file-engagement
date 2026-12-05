@@ -78,3 +78,25 @@ async function completerDepuisAutres() {
     await loadArts();
   });
 }
+
+/* T3.4 — suppression en masse (détache les images ; les fichiers du Storage sont conservés car ils peuvent être partagés) */
+async function supprimerImages() {
+  if (!ME.isAdmin) return toast('Réservé à l\'administrateur', 'err');
+  const avec = arts.filter(a => a.image_url);
+  if (!avec.length) return toast('Aucune image à supprimer dans cette campagne');
+  const aussi = $('del-all').checked;
+  const m = prompt(`Retirer ${avec.length} image(s) de cette campagne${aussi ? ' ET des autres campagnes (même fichier)' : ''} ?\nTapez SUPPRIMER pour confirmer :`);
+  if (m === null) return;
+  if (m.trim() !== 'SUPPRIMER') return toast('Confirmation incorrecte : rien n\'a été supprimé', 'err');
+  await withBusy('b-del', 'Suppression…', async () => {
+    try {
+      const { error } = await db.from('campagne_articles').update({ image_url: null }).eq('campagne_id', $('s-camp').value).not('image_url', 'is', null);
+      if (error) throw error;
+      if (aussi) {
+        const urls = [...new Set(avec.map(a => a.image_url))];
+        for (let i = 0; i < urls.length; i += 40) { const { error: e2 } = await db.from('campagne_articles').update({ image_url: null }).in('image_url', urls.slice(i, i + 40)); if (e2) throw e2; }
+      }
+      toast(avec.length + ' image(s) retirée(s)', 'ok'); await loadArts();
+    } catch (e) { toast(humanError(e, 'suppression images'), 'err'); }
+  });
+}

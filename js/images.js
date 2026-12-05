@@ -64,6 +64,17 @@ async function start() {
   const worker = async () => { while (q.length) { const it = q.shift(); await one(it); $('pg').style.width = Math.round(100 * ++done / todo.length) + '%'; render(); } };
   await Promise.all([worker(), worker(), worker()]); busy = false; render();
   const ok = todo.filter(i => i.st === 'ok').length;
-  toast(`${ok} image(s) liée(s)${ok < todo.length ? ', ' + (todo.length - ok) + ' en erreur' : ''}`, ok === todo.length ? 'ok' : 'err');
+  const autres = ok ? await propagerImages($('s-camp').value, 'vers', $('repl').checked) : null;
+  toast(`${ok} image(s) liée(s)${autres ? ' · copiées dans ' + autres + ' article(s) d\'autres campagnes' : ''}${ok < todo.length ? ', ' + (todo.length - ok) + ' en erreur' : ''}`, ok === todo.length ? 'ok' : 'err');
   $('stat-arts').textContent = `${arts.length} articles · ${arts.filter(a => !a.image_url).length} sans image`;
+}
+
+/* Récupère les images déjà envoyées pour le même code dans les autres campagnes */
+async function completerDepuisAutres() {
+  await withBusy('b-comp', 'Recherche…', async () => {
+    const n = await propagerImages($('s-camp').value, 'depuis', false);
+    if (n === null) return toast('Fonction indisponible : exécutez sql/15_propager_images.sql dans Supabase', 'err');
+    toast(n + ' article(s) complété(s) avec une image d\'une autre campagne', n ? 'ok' : '');
+    await loadArts();
+  });
 }

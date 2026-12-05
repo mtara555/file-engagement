@@ -130,7 +130,8 @@ async function confirmImport() {
       const { error } = await db.from('campagne_articles').upsert(rows.slice(i, i + 200), { onConflict: 'campagne_id,cle' });
       if (error) throw error;
     }
-    closeM('m-imp'); toast(rows.length + ' articles importés', 'ok'); await loadCamps(); await selCamp(cur.id);
+    const repris = await propagerImages(cur.id, 'depuis', false);
+    closeM('m-imp'); toast(rows.length + ' articles importés' + (repris ? ' · ' + repris + ' image(s) reprise(s) d\'autres campagnes' : ''), 'ok'); await loadCamps(); await selCamp(cur.id);
   } catch (e) { toast(humanError(e, 'campagnes'), 'err'); }
   $('imp-go').disabled = false;
 }

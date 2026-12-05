@@ -2,6 +2,14 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage sémantique.
 
+## [2.6.0] — 2026-12-04
+### Images partagées entre campagnes
+- Envoi d'images en lot : chaque image liée est aussi copiée sur les articles de **mêmes codes** (clé, EAN ou code interne) des autres campagnes (uniquement ceux sans image, ou tous si « Remplacer les images existantes » est coché).
+- Import d'articles : les nouveaux articles reprennent automatiquement l'image déjà envoyée pour le même code dans une autre campagne.
+- Bouton « 🔁 Compléter depuis les autres campagnes » (page Images en lot) pour rattraper les campagnes existantes.
+- Nouveau script `sql/15_propager_images.sql` (fonction `propager_images`, droits RLS de l'appelant). Sans lui, tout continue de fonctionner sans partage.
+- Cache `file-engagement-v11`.
+
 ## [2.5.1] — 2026-12-04
 ### Correctif — liens des e-mails (confirmation, mot de passe oublié)
 - Les liens redirigeaient vers `https://<compte>.github.io/` (404) au lieu de `https://<compte>.github.io/<dépôt>/`. `emailRedirectTo` ajouté à la création d'utilisateur (`dashboard.html`) et `redirectTo` corrigé (`index.html`, `dashboard.html`) : l'adresse est maintenant calculée depuis la page courante.

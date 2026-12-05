@@ -219,3 +219,33 @@ function resizeImg(file, max = 700) {
     c.width = Math.round(im.width * r); c.height = Math.round(im.height * r); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
     c.toBlob(b => b ? ok(b) : ko(new Error('Image illisible')), 'image/jpeg', .82); }; im.onerror = () => ko(new Error('Image illisible')); im.src = URL.createObjectURL(file); });
 }
+
+/* ===== Transfert d'un engagement de campagne vers le module Budgets (sql/14_transfert_budget.sql) ===== */
+async function choisirRayon() {
+    const { data, error } = await db.from('rayons').select('id,code,libelle').order('libelle');
+    if (error) { toast(humanError(error, 'rayons'), 'err'); return null; }
+    if (!data?.length) { toast('Aucun rayon disponible (voir « Régions & rayons »)', 'err'); return null; }
+    return new Promise(res => {
+        const bg = document.createElement('div'); bg.className = 'modal-bg on';
+        bg.innerHTML = `<div class="modal"><h3>Rayon pour le Budget</h3>
+          <p class="muted">L'engagement validé sera aussi transmis au module Budgets (soumis pour validation).</p>
+          <label class="f">Rayon</label><select id="mr-sel" style="width:100%"><option value="">— Choisir un rayon —</option>
+          ${data.map(r => `<option value="${esc(String(r.id))}">${esc(r.libelle || r.code)}</option>`).join('')}</select>
+          <div class="row" style="margin:14px 0 0"><button class="btn ghost" id="mr-no">Annuler</button><button class="btn" id="mr-ok">Continuer</button></div></div>`;
+        document.body.appendChild(bg);
+        const close = v => { bg.remove(); res(v); };
+        bg.querySelector('#mr-no').onclick = () => close(null);
+        bg.querySelector('#mr-ok').onclick = () => { const v = bg.querySelector('#mr-sel').value; if (!v) return toast('Choisissez un rayon', 'err'); close(v); };
+    });
+}
+
+async function transfererVersBudget(engId, rayonId) {
+    const { error } = await db.rpc('transferer_engagement_budget', { p_engagement_id: engId, p_rayon_id: String(rayonId) });
+    if (error) {
+        if (error.code === 'PGRST202' || /could not find the function/i.test(error.message || ''))
+            toast('Transfert Budget indisponible : script sql/14_transfert_budget.sql non installé. L\'engagement reste validé dans la campagne.', 'err');
+        else toast('Transfert vers le Budget impossible : ' + humanError(error, 'transfert budget'), 'err');
+        return false;
+    }
+    toast('Engagement transféré au Budget (soumis pour validation)', 'ok'); return true;
+}

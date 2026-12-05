@@ -249,3 +249,13 @@ async function transfererVersBudget(engId, rayonId) {
     }
     toast('Engagement transféré au Budget (soumis pour validation)', 'ok'); return true;
 }
+
+/* ===== Partage des images entre campagnes (sql/15_propager_images.sql) : renvoie le nombre d'articles mis à jour, ou null si indisponible ===== */
+async function propagerImages(campId, sens, remplacer) {
+    const { data, error } = await db.rpc('propager_images', { p_campagne_id: campId, p_sens: sens, p_remplacer: !!remplacer });
+    if (error) {
+        if (error.code === 'PGRST202' || /could not find the function/i.test(error.message || '')) { console.warn('sql/15_propager_images.sql non installé'); return null; }
+        toast('Partage des images impossible : ' + humanError(error, 'propager images'), 'err'); return null;
+    }
+    return data || 0;
+}

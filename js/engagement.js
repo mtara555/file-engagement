@@ -20,6 +20,7 @@ const magId = () => ME.isAdmin ? $('s-mag').value : ME.magasin_id;
 const camp = () => camps.find(c => c.id === $('s-camp').value);
 const locked = () => !ME.isAdmin && (!campagneOuverte(camp()) || eng?.statut === 'engage');
 
+let lienBudget = null;
 async function loadEng() {
   const c = camp(); if (!c) return;
   $('body').innerHTML = '<tr><td colspan="9" class="muted">⏳ Chargement des articles…</td></tr>';
@@ -27,7 +28,11 @@ async function loadEng() {
   arts = await fetchAll(() => db.from('campagne_articles').select('*').eq('campagne_id', c.id).eq('actif', true).order('ordre'));
   const { data: e, error: ee } = await db.from('campagne_engagements').select('*').eq('campagne_id', c.id).eq('magasin_id', magId()).maybeSingle();
   if (ee) throw ee;
-  eng = e; vals = {}; saved = {};
+  eng = e; vals = {}; saved = {}; lienBudget = null;
+  if (eng && eng.statut === 'engage') {
+    const { data: lk } = await db.from('campagne_budget_liens').select('budget_engagement_id').eq('engagement_id', eng.id).maybeSingle();
+    lienBudget = lk ? lk.budget_engagement_id : null;
+  }
   if (eng) {
     const l = await fetchAll(() => db.from('campagne_lignes').select('article_id,colis').eq('engagement_id', eng.id).order('article_id'));
     l.forEach(x => { if (x.colis > 0) { vals[x.article_id] = x.colis; saved[x.article_id] = x.colis; } });
@@ -38,11 +43,12 @@ async function loadEng() {
   $('st-badge').innerHTML = `<span class="badge b-${st}">${st === 'engage' ? 'Engagé le ' + new Date(eng.engage_le).toLocaleDateString('fr-FR') : st === 'brouillon' ? 'Brouillon' : 'Non commencé'}</span>`;
   const o = campagneOuverte(c);
   $('banner').innerHTML = !o ? `<div class="banner ${ME.isAdmin ? 'warn' : 'err'}">Campagne fermée${c.date_fin ? ' (fin le ' + c.date_fin + ')' : ''} : ${ME.isAdmin ? 'modification réservée à l\'administrateur.' : 'saisie impossible.'}</div>`
-    : st === 'engage' ? '<div class="banner ok">Engagement validé. Seul l\'administrateur peut le rouvrir.</div>'
+    : st === 'engage' ? '<div class="banner ok">Engagement validé' + (lienBudget ? ' et transféré au Budget' : ' — pas encore transféré au Budget') + '. Seul l\'administrateur peut le rouvrir.</div>'
     : `<div class="banner warn">Saisissez le nombre de <b>colis</b> par article${c.date_fin ? ' avant le ' + c.date_fin : ''}. N'oubliez pas d'enregistrer puis de valider.</div>`;
   const L = locked();
   ['b-save', 'b-valid', 'b-imp'].forEach(i => $(i).disabled = L);
   $('b-reopen').classList.toggle('hide', !(ME.isAdmin && st === 'engage'));
+  $('b-transfer').classList.toggle('hide', !(st === 'engage' && !lienBudget));
   render();
   lastCtx = { camp: $('s-camp').value, mag: ME.isAdmin ? $('s-mag').value : null };
   } catch (e) {
@@ -129,13 +135,21 @@ async function saveCore(silent) {
 async function validate() {
   const nb = Object.keys(vals).length;
   if (!nb) return toast('Aucune quantité saisie', 'err');
-  if (!confirm(`Valider l'engagement (${nb} articles, ${$('t-colis').textContent} colis) ?\nAprès validation, la saisie est verrouillée.`)) return;
+  if (!confirm(`Valider l'engagement (${nb} articles, ${$('t-colis').textContent} colis) ?\nAprès validation, la saisie est verrouillée et l'engagement est transmis au module Budgets (soumis pour validation).`)) return;
+  const rayon = await choisirRayon(); if (!rayon) return;
   await withBusy('b-valid', 'Validation…', async () => {
     if (!await save(true)) return;
     const { error } = await db.from('campagne_engagements').update({ statut: 'engage' }).eq('id', eng.id);
     if (error) return toast(humanError(error, 'validation'), 'err');
-    toast('Engagement validé', 'ok'); loadEng();
+    toast('Engagement validé', 'ok');
+    await transfererVersBudget(eng.id, rayon);
+    loadEng();
   });
+}
+
+async function retryTransfer() {
+  const rayon = await choisirRayon(); if (!rayon) return;
+  await withBusy('b-transfer', 'Transfert…', async () => { if (await transfererVersBudget(eng.id, rayon)) loadEng(); });
 }
 async function reopen() {
   await withBusy('b-reopen', 'Réouverture…', async () => { if (await rouvrirEngagement(eng.id)) loadEng(); });

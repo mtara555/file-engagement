@@ -2,6 +2,14 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage sémantique.
 
+## [2.5.0] — 2026-12-04
+### Transfert automatique Campagne → Budgets
+- À la validation d'un engagement de campagne, l'utilisateur **choisit un rayon** dans la liste, puis l'engagement est créé dans le module Budgets (table `engagements`) au statut `en_attente` (soumis pour validation), avec journal `validations`.
+- Règles : fournisseur par défaut « A MODIFIER APRÈS » (code `A-MODIFIER`, à corriger ensuite) ; articles absents du catalogue Budget créés automatiquement (code = EAN/clé) ; quantité = colis × colisage ; prix = PA HT.
+- Bouton « 📤 Transférer au Budget » si le transfert a échoué ou si le script SQL n'était pas encore installé ; re-validation après réouverture : mise à jour tant que l'engagement Budget est en brouillon / en attente.
+- Nouveau script `sql/14_transfert_budget.sql` (table `campagne_budget_liens` + fonction `transferer_engagement_budget`) — sauvegarde de la base avant exécution ; triggers et RLS existants inchangés.
+- Cache `file-engagement-v9`.
+
 ## [2.4.0] — 2026-12-04
 ### Affichage smartphone (module Campagnes)
 - En-tête compact : marque + déconnexion, menu en une ligne défilante.

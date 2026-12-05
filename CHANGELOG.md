@@ -2,6 +2,24 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage sémantique.
 
+## [2.4.0] — 2026-12-04
+### Affichage smartphone (module Campagnes)
+- En-tête compact : marque + déconnexion, menu en une ligne défilante.
+- Champs en 16 px (pas de zoom iOS), boutons et onglets plus grands, filtres pleine largeur.
+- Saisie des engagements : chaque article s'affiche en **fiche** (photo, désignation, EAN, colisage, quantité, champ « colis » large) au lieu d'un tableau à 9 colonnes.
+- Barre de totaux / actions compacte, collée en bas (zone de sécurité iPhone), toasts pleine largeur, KPI sur 2 colonnes, graphiques sans débordement.
+- `theme-color` du navigateur ; cache `file-engagement-v8`.
+- Inchangé : l'ancien `dashboard.html` (Budgets) reste la page d'accueil à l'ouverture (`index.html` non modifié) et n'est pas retouché.
+
+## [2.3.0] — 2026-12-04
+### Ajouté
+- `dashboard-campagnes.html` + `js/dashboard-campagnes.js` : tableau de bord relié aux campagnes (vues `v_campagne_suivi`) — KPI (magasins engagés, taux d'engagement, brouillons, colis, valeur), statut des magasins, top 10 magasins par valeur, tableau comparatif de **toutes les campagnes**, détail par magasin. Accessible aux rôles admin, contrôleur, directeur, acheteur ; respecte le RLS.
+- Menu : « Tableau de bord » pointe vers ce nouveau tableau ; l'ancien (Budgets) devient « Budgets (ancien) ». Bouton « 📈 Dashboard Campagnes » ajouté dans l'ancien `dashboard.html` (seule modification de ce fichier).
+- Service worker : cache `file-engagement-v7`.
+
+### Note
+- `dashboard.html` reste le tableau de bord du module **Budgets** (tables `engagements`, `engagement_details`, `v_budget_magasin`) : il n'a aucun lien avec les tables `campagne_*`, ce qui explique qu'il ne reflétait pas les campagnes.
+
 ## [2.2.0] — 2026-12-04
 ### Phase 2 — Robustesse & qualité
 - T2.1 : pastille « modifications non enregistrées » (engagement), avertissement à la fermeture de l'onglet et au changement de magasin / campagne.

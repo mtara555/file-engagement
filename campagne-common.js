@@ -106,7 +106,8 @@ function renderTopbar(active) {
     if (ME.isAdmin) links.push(['campagnes.html', 'Campagnes & articles']);
     if (ME.isAdmin) links.push(['images.html', 'Images en lot'], ['referentiels.html', 'Régions & rayons']);
     if (ME.isGlobal) links.push(['consolide.html', 'Consolidé & exports']);
-    if (['admin', 'controleur'].includes(ME.role)) links.push(['dashboard.html', 'Tableau de bord']);
+    if (ME.isGlobal) links.push(['dashboard-campagnes.html', 'Tableau de bord']);
+    if (['admin', 'controleur'].includes(ME.role)) links.push(['dashboard.html', 'Budgets (ancien)']);
     const el = document.getElementById('topbar');
     el.className = 'topbar';
     el.innerHTML = `<div class="brand"><div class="m">M</div>Engagements Achats</div>

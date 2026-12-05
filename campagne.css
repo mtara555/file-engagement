@@ -60,3 +60,57 @@ td input.q.has { border-color:var(--green); }
 .btn.busy { opacity:.65; pointer-events:none; }
 .dirty-flag { color:#92400E; background:#FFFBEB; border:1px solid var(--amber); border-radius:999px; padding:3px 10px; font-weight:700; font-size:12px; }
 .btn.attn { border-color:var(--amber); box-shadow:0 0 0 3px rgba(245,158,11,.25); }
+
+/* ===== Phase 3 — affichage smartphone ===== */
+.tablewrap { -webkit-overflow-scrolling:touch; max-height:68vh; max-height:68dvh; }
+@media (max-width:700px){
+  body { font-size:15px; }
+  .wrap { padding:10px; }
+  .card { padding:12px; border-radius:12px; margin-bottom:12px; }
+  /* en-tête : marque + déconnexion sur une ligne, menu défilant dessous */
+  .topbar { padding:8px 10px; gap:6px 8px; }
+  .topbar .brand { font-size:14px; flex:1; }
+  .topbar .who { display:none; }
+  .topbar nav { order:3; flex:0 0 100%; flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; padding-bottom:2px; }
+  .topbar nav::-webkit-scrollbar { display:none; }
+  .topbar nav a { white-space:nowrap; padding:8px 12px; }
+  /* champs : 16 px (évite le zoom automatique iOS) + zones tactiles confortables */
+  input, select, textarea { font-size:16px; min-height:42px; }
+  .btn { min-height:42px; padding:10px 14px; }
+  .btn.sm { min-height:36px; }
+  .tabs button { padding:9px 14px; }
+  .row > select, .row > input:not([type=checkbox]):not([type=file]) { flex:1 1 100%; min-width:0; }
+  .row > .btn { flex:1 1 auto; }
+  .grow { min-width:0; }
+  .kpis { grid-template-columns:repeat(2, 1fr); gap:8px; }
+  .kpi { padding:10px 12px; } .kpi b { font-size:18px; }
+  .tablewrap { max-height:62vh; max-height:62dvh; }
+  th, td { padding:6px 8px; }
+  .modal { padding:16px; max-height:88vh; }
+  #toast { bottom:calc(14px + env(safe-area-inset-bottom, 0px)); width:calc(100% - 24px); text-align:center; }
+  /* barre de totaux / actions collée en bas */
+  .sumbar { gap:6px 12px; padding:8px 10px calc(8px + env(safe-area-inset-bottom, 0px)); font-size:12px; border-radius:12px 12px 0 0; }
+  .sumbar b { font-size:14px; }
+  .sumbar .grow { flex:0 0 100%; min-width:0; height:0; }
+  .sumbar .btn { flex:1 1 30%; padding:10px 6px; font-size:12px; }
+  .dirty-flag { flex:0 0 100%; text-align:center; }
+  /* tableau de saisie : une « fiche » par article au lieu de 9 colonnes */
+  table.cards thead { display:none; }
+  table.cards, table.cards tbody { display:block; }
+  table.cards tbody tr { display:grid; grid-template-columns:52px 1fr 1fr 92px;
+    grid-template-areas:"img des des inp" "img ean ean inp" "img col qty inp"; gap:2px 10px; padding:10px 6px; border-bottom:1px solid #E5EAF3; align-items:center; }
+  table.cards td { display:block; border:none; padding:0; text-align:left; }
+  table.cards td.hide-sm { display:none; }
+  table.cards td:nth-child(1) { grid-area:img; }
+  table.cards td:nth-child(2) { grid-area:ean; font-size:11px; color:var(--gray); }
+  table.cards td:nth-child(3) { grid-area:des; font-weight:600; line-height:1.25; }
+  table.cards td:nth-child(5) { grid-area:col; font-size:12px; color:var(--gray); }
+  table.cards td:nth-child(5)::before { content:"Colisage "; }
+  table.cards td:nth-child(7) { grid-area:inp; }
+  table.cards td:nth-child(8) { grid-area:qty; font-size:12px; color:var(--gray); text-align:right; }
+  table.cards td:nth-child(8):not(:empty)::before { content:"Qté "; }
+  table.cards td input.q { width:100%; min-height:46px; font-size:18px; }
+  table.cards td[colspan] { grid-area:auto / 1 / auto / -1; }
+  .thumb, .noimg { width:48px; height:48px; }
+}
+@media (max-width:360px){ .kpi b { font-size:16px; } .topbar .brand { font-size:13px; } }

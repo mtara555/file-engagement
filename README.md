@@ -31,3 +31,4 @@ RLS activée sur toutes les tables `campagne_*` ; verrouillage à la date de fin
 - Ordre de chargement dans chaque page : supabase-js → librairies → `config.js` → `campagne-common.js` → `js/<page>.js`.
 - Historique des changements : `CHANGELOG.md`.
 - Documentation : `docs/RLS_AUDIT.md`, `docs/CHECKLIST_NON_REGRESSION.md`.
+- Tests : `npm install && npx playwright install chromium && npm test` (voir `docs/CONTRIBUTING.md`) ; architecture : `docs/ARCHITECTURE.md`.

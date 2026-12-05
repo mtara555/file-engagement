@@ -38,7 +38,7 @@ async function loadEng() {
     l.forEach(x => { if (x.colis > 0) { vals[x.article_id] = x.colis; saved[x.article_id] = x.colis; } });
   }
   const ubs = [...new Set(arts.map(a => a.ub).filter(Boolean))].sort();
-  $('f-ub').innerHTML = '<option value="">Toutes sous-familles (UB)</option>' + ubs.map(u => `<option>${esc(u)}</option>`).join('');
+  $('f-ub').innerHTML = '<option value="">Toutes UB</option>' + ubs.map(u => `<option>${esc(u)}</option>`).join('');
   const st = eng?.statut || 'non_commence';
   $('st-badge').innerHTML = `<span class="badge b-${st}">${st === 'engage' ? 'Engagé le ' + new Date(eng.engage_le).toLocaleDateString('fr-FR') : st === 'brouillon' ? 'Brouillon' : 'Non commencé'}</span>`;
   const o = campagneOuverte(c);

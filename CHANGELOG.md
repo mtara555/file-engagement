@@ -2,6 +2,14 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage sémantique.
 
+## [2.9.0] — 2026-12-05
+### Phase 4 (partielle) — tests et documentation
+- T4.3 : **18 tests automatisés de bout en bout** (Playwright, navigateur réel, API Supabase simulée) : redirections par rôle, sauvegarde automatique, verrouillage, validation + transfert Budget, réouverture avec motif, recherche, consolidé, rapport PDF, dashboard, smartphone. Exécution : `npm test` ; automatique sur chaque Pull Request (`.github/workflows/tests.yml`).
+- T4.4 / T4.5 : `docs/ARCHITECTURE.md` (séparation Campagnes / Budgets, flux, base, sécurité) et `docs/CONTRIBUTING.md`.
+- Non réalisé volontairement : T4.1 (Vite) et T4.2 (TypeScript), qui changeraient le mode de déploiement GitHub Pages.
+- Corrections relevées par les tests visuels : filtres de la saisie sur 2 colonnes et libellés raccourcis sur smartphone ; rapport PDF avec 6 graphiques (ajout colis par région et top 10 articles).
+- Cache `file-engagement-v14`.
+
 ## [2.8.0] — 2026-12-05
 ### Phase 3 — Améliorations métier & UX
 - T3.1 : **sauvegarde automatique du brouillon** (15 s après la dernière saisie, et dès que l'onglet passe en arrière-plan), message « enregistré automatiquement à HH:MM », mise en pause en cas d'erreur ; l'envoi utilise un instantané des quantités (pas de perte de saisie pendant l'enregistrement) ; aucune sauvegarde auto sur un engagement validé / verrouillé.

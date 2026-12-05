@@ -58,10 +58,14 @@ function exportPdf() {
       const tr = Object.entries(vr).sort((a, b) => b[1] - a[1]), top = tr.slice(0, 8), oth = tr.slice(8).reduce((t, x) => t + x[1], 0); if (oth) top.push(['Autres', oth]);
       const stN = s => suiviAll.filter(x => x.statut === s).length, tm = allEng.slice(0, 12);
       const bar = (labels, data, col) => ({ type: 'bar', data: { labels, datasets: [{ data: data.map(Math.round), backgroundColor: col }] }, options: { indexAxis: 'y', plugins: { legend: { display: false } } } });
+      const ag0 = {}; ls.forEach(l => ag0[l.article_id] = (ag0[l.article_id] || 0) + Number(l.valeur));
+      const am0 = Object.fromEntries(arts.map(a => [a.id, a.designation])), ta0 = Object.entries(ag0).sort((a, b) => b[1] - a[1]).slice(0, 10);
       const imgs = [['Valeur d\'achat par région (DH)', bar(R.map(r => r.nom), R.map(r => r.val), '#0D1B4B')],
         ['Statut des magasins', { type: 'doughnut', data: { labels: ['Engagé', 'Brouillon', 'Non commencé'], datasets: [{ data: [stN('engage'), stN('brouillon'), stN('non_commence')], backgroundColor: ['#2E7D32', '#F9A825', '#B0B7C3'] }] }, options: { plugins: { legend: { position: 'bottom' } } } }],
         ['Top magasins par valeur (DH)', bar(tm.map(m => m.nom), tm.map(m => m.val), '#2E7D32')],
-        ['Valeur par rayon (DH)', { type: 'doughnut', data: { labels: top.map(x => x[0]), datasets: [{ data: top.map(x => Math.round(x[1])), backgroundColor: top.map((_, i) => PAL[i % PAL.length]) }] }, options: { plugins: { legend: { position: 'bottom' } } } }]];
+        ['Valeur par rayon (DH)', { type: 'doughnut', data: { labels: top.map(x => x[0]), datasets: [{ data: top.map(x => Math.round(x[1])), backgroundColor: top.map((_, i) => PAL[i % PAL.length]) }] }, options: { plugins: { legend: { position: 'bottom' } } } }],
+        ['Colis par région', bar(R.map(r => r.nom), R.map(r => r.colis), '#1565C0')],
+        ['Top 10 articles par valeur (DH)', bar(ta0.map(([id]) => String(am0[id] || '').slice(0, 26)), ta0.map(x => x[1]), '#F9A825')]];
       imgs.forEach(([t, cfg], i) => { const x = 14 + (i % 2) * 94, y = 24 + Math.floor(i / 2) * 82; doc.setFontSize(9); doc.setFont('helvetica', 'bold'); doc.text(t, x, y); doc.addImage(chartImg(cfg), 'PNG', x, y + 2, 88, 53.5); });
 
       /* ---- détail par région / magasin ---- */

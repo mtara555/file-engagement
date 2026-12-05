@@ -10,7 +10,7 @@
     <select id="f-reg" onchange="render()"><option value="">Toutes régions</option></select>
     <select id="f-ray" onchange="render()"><option value="">Tous rayons</option></select>
     <label><input type="checkbox" id="only-eng" onchange="render()"> Engagements validés uniquement</label>
-    <span class="grow"></span><button class="btn" onclick="exportConso()">⬇ Export consolidé Excel</button></div>
+    <span class="grow"></span><button class="btn ghost" id="b-pdf" onclick="exportPdf()" title="Engagements validés : par magasin, par région, total enseigne, graphiques">📄 Rapport PDF</button> <button class="btn" onclick="exportConso()">⬇ Export consolidé Excel</button></div>
   <div class="kpis" id="kpis"></div>
   <div class="tabs"><button class="on" data-t="suivi" onclick="tab('suivi')">Suivi par magasin</button>
     <button data-t="art" onclick="tab('art')">Totaux par article</button>
@@ -31,5 +31,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 <script src="config.js"></script><script src="campagne-common.js"></script>
-<script src="js/consolide.js"></script></body></html>
+<script src="js/consolide.js"></script><script src="js/rapport-pdf.js"></script></body></html>

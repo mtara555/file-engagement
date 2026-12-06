@@ -8,7 +8,7 @@ Version testée : ______  Testeur : ______  Date : ______
 |---|---|---|---|---|
 | 1 | Connexion + redirection par rôle | admin → accès complet ; magasin → « Mes engagements » ; global → Consolidé | | |
 | 2 | Saisie magasin → brouillon → validation → verrouillage | après validation, champs et boutons désactivés | | |
-| 3 | Réouverture | seul l'admin voit « Rouvrir » ; **motif obligatoire (≥ 5 car.)** ; ligne `motif_reouverture` dans `campagne_journal` | | |
+| 3 | Réouverture | seul l'admin voit « Rouvrir » ; **motif obligatoire (≥ 5 car.)** ; ligne `reouverture` avec le motif dans `campagne_journal` (colonne `motif`) | | |
 | 4 | Import Excel : modèle standard | quantités appliquées, erreurs de lignes listées, rien d'enregistré avant « Enregistrer » | | |
 | 5 | Import Excel : format RDC 2027 (fichier de référence) | colonne COLIS du magasin détectée / choisie, totaux identiques à la référence | | |
 | 6 | Export Excel (engagement et consolidé) | fichiers ouverts sans erreur, montants cohérents | | |

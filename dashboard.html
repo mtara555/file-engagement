@@ -1620,9 +1620,42 @@ function filterEngagements() {
     renderEngagements(filtered);
 }
 
+const escH = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/* Détail d'un engagement : en-tête + lignes d'articles (module Budgets) */
 async function validerEng(id, statut) {
-    // Rediriger vers saisie avec l'ID en paramètre (à implémenter)
-    alert('Détail engagement ' + id + '\nStatut : ' + statut + '\n\n(Module validation à venir en Phase 2)');
+    const e = allEngagements.find(x => String(x.id) === String(id)) || { id, statut };
+    document.getElementById('modal-eng-detail')?.remove();
+    const ov = document.createElement('div');
+    ov.className = 'modal-overlay open'; ov.id = 'modal-eng-detail';
+    ov.onclick = ev => { if (ev.target === ov) ov.remove(); };
+    ov.innerHTML = `<div class="modal" style="max-width:820px">
+        <div class="modal-hdr"><h3>Engagement ${escH(e.numero || id)}</h3><button class="modal-close" onclick="this.closest('.modal-overlay').remove()">✕</button></div>
+        <div class="modal-body" style="max-height:70vh;overflow:auto">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;font-size:13px;margin-bottom:14px">
+            <div><span style="color:var(--gray)">Date</span><br><b>${e.date_engagement ? new Date(e.date_engagement).toLocaleDateString('fr-FR') : '—'}</b></div>
+            <div><span style="color:var(--gray)">Magasin</span><br><b>${escH(e.magasin_nom || '—')}</b></div>
+            <div><span style="color:var(--gray)">Rayon</span><br><b>${escH(e.rayon_nom || '—')}</b></div>
+            <div><span style="color:var(--gray)">Fournisseur</span><br><b>${escH(e.fournisseur_nom || '—')}</b></div>
+            <div><span style="color:var(--gray)">Statut</span><br>${statutBadge(e.statut || statut)}</div>
+            <div><span style="color:var(--gray)">Montant total</span><br><b>${Math.round(e.montant_total || 0).toLocaleString('fr-FR')} MAD</b></div>
+          </div>
+          ${e.commentaire ? `<p style="font-size:12px;color:var(--gray);margin-bottom:12px">${escH(e.commentaire)}</p>` : ''}
+          <div id="eng-detail-lines" style="font-size:13px;color:var(--gray)">⏳ Chargement des articles…</div>
+        </div>
+        <div class="modal-footer"><a class="btn btn-gray" href="validation.html">Ouvrir la validation</a><button class="btn btn-gray" onclick="this.closest('.modal-overlay').remove()">Fermer</button></div></div>`;
+    document.body.appendChild(ov);
+    const box = ov.querySelector('#eng-detail-lines');
+    const { data, error } = await db.from('engagement_details').select('*, article:articles(code,designation,unite)').eq('engagement_id', id);
+    if (error) { box.textContent = 'Erreur de chargement : ' + error.message; return; }
+    if (!data?.length) { box.textContent = 'Aucune ligne d\'article.'; return; }
+    let tot = 0;
+    const rows = data.map(d => { const m = (d.quantite || 0) * (d.prix_unitaire || 0); tot += m;
+        return `<tr><td style="font-family:monospace;font-size:11px">${escH(d.article?.code)}</td><td>${escH(d.article?.designation)}</td>
+          <td style="text-align:right">${Number(d.quantite || 0).toLocaleString('fr-FR')}</td><td style="text-align:right">${Number(d.prix_unitaire || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+          <td style="text-align:right;font-weight:600">${Math.round(m).toLocaleString('fr-FR')}</td></tr>`; }).join('');
+    box.style.color = 'inherit';
+    box.innerHTML = `<table style="width:100%;border-collapse:collapse"><thead><tr style="text-align:left;border-bottom:2px solid var(--border)"><th>Code</th><th>Désignation</th><th style="text-align:right">Qté</th><th style="text-align:right">PU</th><th style="text-align:right">Montant MAD</th></tr></thead>
+      <tbody>${rows}</tbody><tfoot><tr style="border-top:2px solid var(--border);font-weight:700"><td colspan="4" style="text-align:right;padding-top:8px">Total (${data.length} article${data.length > 1 ? 's' : ''})</td><td style="text-align:right;padding-top:8px">${Math.round(tot).toLocaleString('fr-FR')}</td></tr></tfoot></table>`;
 }
 
 // ── Helpers ───────────────────────────────────────────────────

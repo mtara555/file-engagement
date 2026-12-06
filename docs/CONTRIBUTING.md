@@ -11,7 +11,7 @@
 ```bash
 npm install
 npx playwright install chromium    # une seule fois
-npm test                           # lance 18 tests (bureau + smartphone)
+npm test                           # lance 19 tests (bureau + smartphone)
 ```
 Les tests ouvrent un vrai navigateur sur le site local avec une **base Supabase simulée** (`tests/e2e/fixtures.js`) : aucun accès à la production. Ils couvrent : redirections par rôle, saisie et sauvegarde automatique, verrouillage (validé / campagne fermée), validation + transfert Budget, réouverture avec motif, recherche, consolidé, rapport PDF, dashboard, affichage smartphone.
 - Un nouveau comportement = un test dans `tests/e2e/`. Les données de test se surchargent avec `setup(page, { role, data })`.

@@ -1,0 +1,19 @@
+{
+  "name": "file-engagement",
+  "version": "2.9.2",
+  "private": true,
+  "description": "File Engagement (Marjane) — application statique GitHub Pages ; ce package ne sert qu'aux tests automatisés.",
+  "scripts": {
+    "serve": "node tests/server.js",
+    "test": "playwright test",
+    "test:install": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@supabase/supabase-js": "^2.45.0",
+    "chart.js": "^4.4.0",
+    "jspdf": "2.5.1",
+    "jspdf-autotable": "3.8.2",
+    "xlsx": "0.18.5"
+  }
+}

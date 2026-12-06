@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fr"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0D1B4B"><title>Campagnes & articles — File Engagement</title>
+<link rel="manifest" href="manifest.json"><link rel="stylesheet" href="campagne.css">
+</head><body>
+<div id="topbar"></div>
+<div class="wrap">
+  <div class="card">
+    <div class="row"><h2 class="grow" style="margin:0">Campagnes</h2>
+      <button class="btn" onclick="openCamp()">+ Nouvelle campagne</button></div>
+    <div class="tablewrap"><table><thead><tr><th>Code</th><th>Libellé</th><th>Début</th><th>Fin</th><th>Statut</th>
+      <th class="n">Articles</th><th class="n">Magasins engagés</th><th></th></tr></thead><tbody id="camp-body"></tbody></table></div>
+    <p class="muted" style="margin-top:8px">Une campagne « ouverte » se verrouille automatiquement le lendemain de sa date de fin (contrôle côté serveur).</p>
+  </div>
+
+  <div class="card hide" id="art-card">
+    <div class="row"><h2 class="grow" style="margin:0" id="art-title">Articles</h2>
+      <button class="btn ghost" onclick="openArt()">+ Article</button>
+      <button class="btn" onclick="document.getElementById('xl').click()">⬆ Importer le modèle Excel (RDC 2027)</button>
+      <input type="file" id="xl" accept=".xlsx,.xlsm,.xls" class="hide" onchange="importXlsx(this)"></div>
+    <div class="row"><input id="q" class="grow" placeholder="Rechercher (code, EAN, désignation)…" oninput="renderArts()">
+      <select id="f-ub" onchange="renderArts()"><option value="">Toutes sous-familles (UB)</option></select>
+      <select id="f-actif" onchange="renderArts()"><option value="">Actifs + inactifs</option><option value="1">Actifs</option><option value="0">Inactifs</option></select>
+      <span class="muted" id="art-count"></span></div>
+    <div class="tablewrap"><table><thead><tr><th>Actif</th><th>Image</th><th>EAN</th><th>Code int.</th><th>Désignation</th><th>DEP</th><th>UB</th>
+      <th>État</th><th class="n">Colisage</th><th class="n">PA HT (DH)</th><th></th></tr></thead><tbody id="art-body"></tbody></table></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="m-camp"><div class="modal"><h3 id="mc-title">Campagne</h3>
+  <label class="f">Code</label><input id="c-code" style="width:100%" placeholder="RDC2027">
+  <label class="f">Libellé</label><input id="c-lib" style="width:100%" placeholder="Campagne rentrée scolaire 2027">
+  <div class="row"><div class="grow"><label class="f">Date début</label><input type="date" id="c-d1" style="width:100%"></div>
+    <div class="grow"><label class="f">Date fin (incluse)</label><input type="date" id="c-d2" style="width:100%"></div></div>
+  <label class="f">Statut</label><select id="c-st" style="width:100%"><option value="fermee">Fermée</option><option value="ouverte">Ouverte</option><option value="archivee">Archivée</option></select>
+  <div class="row" style="margin-top:14px"><button class="btn" onclick="saveCamp()">Enregistrer</button><button class="btn ghost" onclick="closeM('m-camp')">Annuler</button></div></div></div>
+
+<div class="modal-bg" id="m-art"><div class="modal"><h3>Article</h3>
+  <div class="row"><div class="grow"><label class="f">EAN / Gencode</label><input id="a-g" style="width:100%"></div>
+    <div class="grow"><label class="f">Code interne</label><input id="a-ci" style="width:100%"></div></div>
+  <label class="f">Désignation *</label><input id="a-des" style="width:100%">
+  <div class="row"><div class="grow"><label class="f">DEP</label><input id="a-dep" style="width:100%"></div>
+    <div class="grow"><label class="f">Sous-famille (UB)</label><input id="a-ub" style="width:100%"></div></div>
+  <label class="f">Rayon</label><select id="a-ray" style="width:100%"><option value="">—</option></select>
+  <div class="row"><div class="grow"><label class="f">État</label><select id="a-etat" style="width:100%"><option value="">—</option><option>A</option><option>F</option><option>NOUVEAU</option></select></div>
+    <div class="grow"><label class="f">Colisage *</label><input type="number" min="1" id="a-cond" style="width:100%" value="1"></div>
+    <div class="grow"><label class="f">PA HT (DH)</label><input type="number" min="0" step="0.0001" id="a-pa" style="width:100%"></div></div>
+  <label class="f">Image de l'article</label>
+  <div class="row"><img id="a-prev" class="thumb hide" style="width:90px;height:90px"><input type="file" id="a-img" accept="image/*" onchange="prevImg(this)" class="grow">
+    <button class="btn sm red hide" id="a-rmimg" onclick="rmImg()">Retirer</button></div>
+  <div class="row" style="margin-top:14px"><button class="btn" onclick="saveArt()">Enregistrer</button><button class="btn ghost" onclick="closeM('m-art')">Annuler</button></div></div></div>
+
+<div class="modal-bg" id="m-imp"><div class="modal"><h3>Import du modèle Excel</h3>
+  <p id="imp-info" class="muted"></p>
+  <div class="row" style="margin-top:14px"><button class="btn" id="imp-go" onclick="confirmImport()">Importer / mettre à jour</button><button class="btn ghost" onclick="closeM('m-imp')">Annuler</button></div>
+  <p class="muted">Les articles existants (même EAN ou code interne) sont mis à jour ; leur état actif/inactif est conservé.</p></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="config.js"></script><script src="campagne-common.js"></script>
+<script src="js/campagnes.js"></script></body></html>

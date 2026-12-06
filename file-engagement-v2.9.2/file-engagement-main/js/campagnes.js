@@ -1,0 +1,137 @@
+let camps = [], cur = null, arts = [], editCamp = null, editArt = null, pending = null;
+const closeM = id => $(id).classList.remove('on');
+
+(async () => {
+  if (!await requireAuth('campagnes.html')) return;
+  if (!ME.isAdmin) { location.href = 'consolide.html'; return; }
+  await loadCamps();
+})();
+
+async function loadCamps() {
+  const [{ data: c }, { data: a }, { data: e }] = await Promise.all([
+    db.from('campagnes').select('*').order('created_at', { ascending: false }),
+    db.from('campagne_articles').select('campagne_id', { count: 'exact' }).limit(1),
+    db.from('campagne_engagements').select('campagne_id,statut').limit(5000)]);
+  camps = c || [];
+  const nbArt = {};
+  for (const x of camps) { const { count } = await db.from('campagne_articles').select('id', { count: 'exact', head: true }).eq('campagne_id', x.id); nbArt[x.id] = count || 0; }
+  const nbEng = {}; (e || []).forEach(x => { if (x.statut === 'engage') nbEng[x.campagne_id] = (nbEng[x.campagne_id] || 0) + 1; });
+  $('camp-body').innerHTML = camps.map(x => `<tr>
+    <td><b>${esc(x.code)}</b></td><td>${esc(x.libelle)}</td><td>${x.date_debut || '—'}</td><td>${x.date_fin || '—'}</td>
+    <td><span class="badge b-${x.statut}">${x.statut}</span>${x.statut === 'ouverte' && !campagneOuverte(x) ? ' <span class="badge b-retard">hors période</span>' : ''}</td>
+    <td class="n">${nbArt[x.id]}</td><td class="n">${nbEng[x.id] || 0}</td>
+    <td style="white-space:nowrap"><button class="btn sm" onclick="selCamp('${x.id}')">Articles</button>
+      <button class="btn sm ghost" onclick="openCamp('${x.id}')">Modifier</button>
+      ${x.statut !== 'ouverte' ? `<button class="btn sm green" onclick="setStatut('${x.id}','ouverte')">Ouvrir</button>` : `<button class="btn sm red" onclick="setStatut('${x.id}','fermee')">Fermer</button>`}
+      ${x.statut !== 'archivee' ? `<button class="btn sm ghost" onclick="setStatut('${x.id}','archivee')">Archiver</button>` : ''}
+      <button class="btn sm ghost" onclick="delCamp('${x.id}')">🗑</button></td></tr>`).join('') || '<tr><td colspan="8" class="muted">Aucune campagne. Créez-en une, puis importez le modèle Excel.</td></tr>';
+  if (cur && camps.find(x => x.id === cur.id)) cur = camps.find(x => x.id === cur.id);
+}
+function openCamp(id) {
+  editCamp = id ? camps.find(x => x.id === id) : null;
+  $('c-code').value = editCamp?.code || ''; $('c-lib').value = editCamp?.libelle || '';
+  $('c-d1').value = editCamp?.date_debut || ''; $('c-d2').value = editCamp?.date_fin || ''; $('c-st').value = editCamp?.statut || 'fermee';
+  $('m-camp').classList.add('on');
+}
+async function saveCamp() {
+  const row = { code: $('c-code').value.trim(), libelle: $('c-lib').value.trim(), date_debut: $('c-d1').value || null, date_fin: $('c-d2').value || null, statut: $('c-st').value };
+  if (!row.code || !row.libelle) return toast('Code et libellé obligatoires', 'err');
+  if (row.date_debut && row.date_fin && row.date_fin < row.date_debut) return toast('La date de fin précède le début', 'err');
+  const { error } = editCamp ? await db.from('campagnes').update(row).eq('id', editCamp.id) : await db.from('campagnes').insert(row);
+  if (error) return toast(humanError(error, 'campagnes'), 'err');
+  closeM('m-camp'); toast('Campagne enregistrée', 'ok'); loadCamps();
+}
+async function setStatut(id, statut) {
+  const { error } = await db.from('campagnes').update({ statut }).eq('id', id);
+  if (error) return toast(humanError(error, 'campagnes'), 'err'); toast('Statut : ' + statut, 'ok'); loadCamps();
+}
+async function delCamp(id) {
+  if (!confirm('Supprimer cette campagne, ses articles et tous les engagements saisis ? Action irréversible.')) return;
+  const { error } = await db.from('campagnes').delete().eq('id', id);
+  if (error) return toast(humanError(error, 'campagnes'), 'err'); if (cur?.id === id) { cur = null; $('art-card').classList.add('hide'); } loadCamps();
+}
+
+async function selCamp(id) {
+  cur = camps.find(x => x.id === id);
+  $('art-title').textContent = 'Articles — ' + cur.code; $('art-card').classList.remove('hide');
+  arts = await fetchAll(() => db.from('campagne_articles').select('*').eq('campagne_id', id).order('ordre'));
+  const ubs = [...new Set(arts.map(a => a.ub).filter(Boolean))].sort();
+  $('f-ub').innerHTML = '<option value="">Toutes sous-familles (UB)</option>' + ubs.map(u => `<option>${esc(u)}</option>`).join('');
+  renderArts(); $('art-card').scrollIntoView({ behavior: 'smooth' });
+}
+function renderArts() {
+  const ub = $('f-ub').value, ac = $('f-actif').value;
+  const list = arts.filter(a => (!ub || a.ub === ub) && (ac === '' || (ac === '1') === a.actif) &&
+    matchAll([a.gencode, a.code_interne, a.designation, a.ub].join(' '), $('q').value));
+  $('art-count').textContent = list.length + ' / ' + arts.length + ' articles';
+  $('art-body').innerHTML = list.slice(0, 400).map(a => `<tr style="${a.actif ? '' : 'opacity:.5'}">
+    <td><input type="checkbox" ${a.actif ? 'checked' : ''} onchange="toggleArt('${a.id}',this.checked)"></td>
+    <td>${a.image_url ? `<img class="thumb" loading="lazy" src="${esc(a.image_url)}" onclick="openArt('${a.id}')">` : `<span class="noimg" style="cursor:pointer" onclick="openArt('${a.id}')">+</span>`}</td><td>${esc(a.gencode)}</td><td>${esc(a.code_interne)}</td><td>${esc(a.designation)}</td><td>${esc(a.dep)}</td><td>${esc(a.ub)}</td>
+    <td>${esc(a.etat)}</td><td class="n">${a.colisage}</td><td class="n">${a.pa_ht == null ? '—' : nf(a.pa_ht, 4)}</td>
+    <td><button class="btn sm ghost" onclick="openArt('${a.id}')">✎</button></td></tr>`).join('') +
+    (list.length > 400 ? `<tr><td colspan="11" class="muted">400 premières lignes affichées — affinez la recherche.</td></tr>` : '');
+}
+async function toggleArt(id, v) {
+  const { error } = await db.from('campagne_articles').update({ actif: v }).eq('id', id);
+  if (error) return toast(humanError(error, 'campagnes'), 'err'); arts.find(a => a.id === id).actif = v; renderArts();
+}
+let rayList = null;
+async function loadRay() { if (rayList) return; const { data } = await db.from('rayons').select('id,libelle,actif').order('libelle'); rayList = data || []; }
+async function openArt(id) {
+  if (!cur) return toast('Choisissez une campagne', 'err');
+  await loadRay();
+  editArt = id ? arts.find(a => a.id === id) : null; const a = editArt || {};
+  $('a-g').value = a.gencode || ''; $('a-ci').value = a.code_interne || ''; $('a-des').value = a.designation || '';
+  $('a-dep').value = a.dep || ''; $('a-ub').value = a.ub || ''; $('a-etat').value = a.etat || ''; $('a-cond').value = a.colisage || 1; $('a-pa').value = a.pa_ht ?? '';
+  $('a-ray').innerHTML = '<option value="">—</option>' + rayList.filter(r => r.actif !== false || String(r.id) === String(a.rayon_id)).map(r => `<option value="${r.id}">${esc(r.libelle)}</option>`).join(''); $('a-ray').value = a.rayon_id || '';
+  imgFile = null; rmFlag = false; $('a-img').value = ''; showPrev(a.image_url);
+  $('m-art').classList.add('on');
+}
+let imgFile = null, rmFlag = false;
+function showPrev(u) { $('a-prev').classList.toggle('hide', !u); if (u) $('a-prev').src = u; $('a-rmimg').classList.toggle('hide', !u); }
+function prevImg(inp) { imgFile = inp.files[0] || null; rmFlag = false; if (imgFile) showPrev(URL.createObjectURL(imgFile)); }
+function rmImg() { imgFile = null; rmFlag = true; $('a-img').value = ''; showPrev(null); }
+async function saveArt() {
+  const g = $('a-g').value.trim(), ci = $('a-ci').value.trim(), des = $('a-des').value.trim(), cond = parseInt($('a-cond').value);
+  if (!des) return toast('Désignation obligatoire', 'err'); if (!g && !ci) return toast('EAN ou code interne obligatoire', 'err');
+  if (!(cond > 0)) return toast('Colisage ≥ 1', 'err');
+  const row = { campagne_id: cur.id, cle: g || 'CI' + ci, gencode: g || null, code_interne: ci || null, designation: des,
+    dep: $('a-dep').value.trim() || null, ub: $('a-ub').value.trim() || null, etat: $('a-etat').value || null, rayon_id: $('a-ray').value || null, colisage: cond,
+    pa_ht: $('a-pa').value === '' ? null : parseFloat($('a-pa').value) };
+  if (imgFile) {
+    try {
+      const blob = await resizeImg(imgFile); const path = `${cur.id}/${row.cle.replace(/[^A-Za-z0-9_-]/g, '_')}-${Date.now()}.jpg`;
+      const { error: ue } = await db.storage.from('articles').upload(path, blob, { contentType: 'image/jpeg', upsert: true });
+      if (ue) throw ue; row.image_url = db.storage.from('articles').getPublicUrl(path).data.publicUrl;
+    } catch (e) { return toast('Image : ' + humanError(e, 'image'), 'err'); }
+  } else if (rmFlag) row.image_url = null;
+  if (!editArt) row.ordre = (arts.reduce((m, a) => Math.max(m, a.ordre || 0), 0)) + 1;
+  const { error } = editArt ? await db.from('campagne_articles').update(row).eq('id', editArt.id) : await db.from('campagne_articles').insert(row);
+  if (error) return toast(error.code === '23505' ? 'Article déjà présent (même EAN / code)' : humanError(error, 'article'), 'err');
+  closeM('m-art'); toast('Article enregistré', 'ok'); selCamp(cur.id);
+}
+
+async function importXlsx(inp) {
+  const f = inp.files[0]; inp.value = ''; if (!f) return;
+  if (!cur) return toast('Choisissez d\'abord une campagne', 'err');
+  toast('Lecture du fichier…');
+  try {
+    pending = await parseRDC(f);
+    const nouveaux = pending.articles.filter(a => !arts.some(x => x.cle === a.cle)).length;
+    $('imp-info').innerHTML = `Onglet <b>${esc(pending.sheet)}</b> : <b>${pending.articles.length}</b> articles détectés (dont <b>${nouveaux}</b> nouveaux) pour la campagne <b>${esc(cur.code)}</b>.<br>Magasins détectés dans le fichier : ${pending.blocks.length}.`;
+    $('m-imp').classList.add('on');
+  } catch (e) { toast(humanError(e, 'campagnes'), 'err'); }
+}
+async function confirmImport() {
+  $('imp-go').disabled = true;
+  try {
+    const rows = pending.articles.map(a => ({ ...a, campagne_id: cur.id }));
+    for (let i = 0; i < rows.length; i += 200) {
+      const { error } = await db.from('campagne_articles').upsert(rows.slice(i, i + 200), { onConflict: 'campagne_id,cle' });
+      if (error) throw error;
+    }
+    const repris = await propagerImages(cur.id, 'depuis', false);
+    closeM('m-imp'); toast(rows.length + ' articles importés' + (repris ? ' · ' + repris + ' image(s) reprise(s) d\'autres campagnes' : ''), 'ok'); await loadCamps(); await selCamp(cur.id);
+  } catch (e) { toast(humanError(e, 'campagnes'), 'err'); }
+  $('imp-go').disabled = false;
+}

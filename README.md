@@ -14,7 +14,7 @@ PWA statique (GitHub Pages) + Supabase. Montants en **DH**.
 
 ## Installation
 1. Renseigner `config.js` (URL Supabase + clé publiable `sb_publishable_…`). Ne jamais mettre `service_role`.
-2. Exécuter dans Supabase (SQL Editor), dans l'ordre : `sql/10_campagnes.sql`, `sql/11_images_articles.sql`, `sql/12_regions_rayons.sql`, `sql/13_reouverture_motif.sql`, `sql/14_transfert_budget.sql`, `sql/15_propager_images.sql`. Audit en lecture seule : `sql/90_audit_rls.sql`.
+2. Exécuter dans Supabase (SQL Editor), dans l'ordre : `sql/10_campagnes.sql`, `sql/11_images_articles.sql`, `sql/12_regions_rayons.sql`, `sql/13_reouverture_motif.sql`, `sql/14_transfert_budget.sql`, `sql/15_propager_images.sql`, `sql/16_validations_rls.sql` (module Budgets), `sql/17_fournisseurs_articles.sql`. Audit en lecture seule : `sql/90_audit_rls.sql`.
 3. Compte magasin : Authentication > Users > Add user, puis rôle `consultation` + magasin (écran Utilisateurs du tableau de bord) ou `select public.lier_compte_magasin('email', 'CODE_MAGASIN');`.
 4. GitHub Pages : Settings > Pages > Deploy from a branch (`main`, `/ (root)`). Pas de workflow, pas de secrets.
 

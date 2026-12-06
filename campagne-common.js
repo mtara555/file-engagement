@@ -153,7 +153,7 @@ async function parseRDC(file) {
     const col = n => head.findIndex((x, i) => i < 14 && x === n);
     const C = { g27: col('GENCODE 2027'), g26: col('GENCODE 2026'), ci: col('CODE INTERNE 2026'), dep: col('DEP'),
         lib: head.findIndex((x, i) => i < 14 && x.startsWith('LIBELLE')), ub: col('UB'), com: col('COMMENTAIRE'),
-        etat: col('ETAT'), cond: col('COLISAGE'), pa: head.findIndex((x, i) => i < 14 && x.startsWith('PA HT')) };
+        etat: col('ETAT'), fou: col('FOURNISSEUR'), cond: col('COLISAGE'), pa: head.findIndex((x, i) => i < 14 && x.startsWith('PA HT')) };
     const articles = []; const seen = new Set(); const rowOf = {};
     for (let i = h + 1; i < rows.length; i++) {
         const r = rows[i];
@@ -168,7 +168,8 @@ async function parseRDC(file) {
             code_interne: ci != null ? String(ci).trim() : null, designation: lib,
             dep: r[C.dep] ? String(r[C.dep]).trim().toUpperCase() : null, ub: r[C.ub] ? String(r[C.ub]).replace(/\s+/g, ' ').trim() : null,
             etat: r[C.etat] ? String(r[C.etat]).trim() : null, colisage: cond > 0 ? cond : 1, pa_ht: isFinite(pa) ? pa : null,
-            commentaire: r[C.com] ? String(r[C.com]).trim() : null, ordre: i });
+            commentaire: r[C.com] ? String(r[C.com]).trim() : null, ordre: i,
+            fou_nom: C.fou >= 0 && r[C.fou] ? String(r[C.fou]).trim() : null });   // fou_nom : lu dans le fichier, jamais envoyé tel quel à la base
         rowOf[cle] = i;
     }
     const labels = rows[h - 1] || [];
@@ -240,14 +241,15 @@ async function choisirRayon() {
 }
 
 async function transfererVersBudget(engId, rayonId) {
-    const { error } = await db.rpc('transferer_engagement_budget', { p_engagement_id: engId, p_rayon_id: String(rayonId) });
+    const { data, error } = await db.rpc('transferer_engagement_budget', { p_engagement_id: engId, p_rayon_id: String(rayonId) });
     if (error) {
         if (error.code === 'PGRST202' || /could not find the function/i.test(error.message || ''))
             toast('Transfert Budget indisponible : script sql/14_transfert_budget.sql non installé. L\'engagement reste validé dans la campagne.', 'err');
         else toast('Transfert vers le Budget impossible : ' + humanError(error, 'transfert budget'), 'err');
         return false;
     }
-    toast('Engagement transféré au Budget (soumis pour validation)', 'ok'); return true;
+    const n = parseInt(data, 10);
+    toast(n > 1 ? `Transféré au Budget : ${n} engagements (un par fournisseur), soumis pour validation` : 'Engagement transféré au Budget (soumis pour validation)', 'ok'); return true;
 }
 
 /* ===== Partage des images entre campagnes (sql/15_propager_images.sql) : renvoie le nombre d'articles mis à jour, ou null si indisponible ===== */

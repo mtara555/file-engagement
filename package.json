@@ -1,6 +1,6 @@
 {
   "name": "file-engagement",
-  "version": "2.9.1",
+  "version": "2.10.0",
   "private": true,
   "description": "File Engagement (Marjane) — application statique GitHub Pages ; ce package ne sert qu'aux tests automatisés.",
   "scripts": {

@@ -22,9 +22,10 @@
     <div class="row"><input id="q" class="grow" placeholder="Rechercher (code, EAN, désignation)…" oninput="renderArts()">
       <select id="f-ub" onchange="renderArts()"><option value="">Toutes sous-familles (UB)</option></select>
       <select id="f-actif" onchange="renderArts()"><option value="">Actifs + inactifs</option><option value="1">Actifs</option><option value="0">Inactifs</option></select>
+      <span class="fou-ui hide"><select id="bulk-fou" title="Fournisseur à attribuer"></select> <button class="btn sm ghost" id="b-fou" onclick="attribuerFou()" title="Attribue ce fournisseur à tous les articles actuellement affichés (utilisez la recherche / le filtre UB)">🏭 Attribuer aux articles affichés</button></span>
       <span class="muted" id="art-count"></span></div>
     <div class="tablewrap"><table><thead><tr><th>Actif</th><th>Image</th><th>EAN</th><th>Code int.</th><th>Désignation</th><th>DEP</th><th>UB</th>
-      <th>État</th><th class="n">Colisage</th><th class="n">PA HT (DH)</th><th></th></tr></thead><tbody id="art-body"></tbody></table></div>
+      <th>État</th><th class="fou-ui hide">Fournisseur</th><th class="n">Colisage</th><th class="n">PA HT (DH)</th><th></th></tr></thead><tbody id="art-body"></tbody></table></div>
   </div>
 </div>
 
@@ -42,6 +43,7 @@
   <label class="f">Désignation *</label><input id="a-des" style="width:100%">
   <div class="row"><div class="grow"><label class="f">DEP</label><input id="a-dep" style="width:100%"></div>
     <div class="grow"><label class="f">Sous-famille (UB)</label><input id="a-ub" style="width:100%"></div></div>
+  <div class="fou-ui hide"><label class="f">Fournisseur</label><select id="a-fou" style="width:100%"></select></div>
   <label class="f">Rayon</label><select id="a-ray" style="width:100%"><option value="">—</option></select>
   <div class="row"><div class="grow"><label class="f">État</label><select id="a-etat" style="width:100%"><option value="">—</option><option>A</option><option>F</option><option>NOUVEAU</option></select></div>
     <div class="grow"><label class="f">Colisage *</label><input type="number" min="1" id="a-cond" style="width:100%" value="1"></div>

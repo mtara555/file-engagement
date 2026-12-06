@@ -12,12 +12,13 @@ function makeData(over = {}) {
   const campagne = { id: 'c1', code: 'RDC2027', libelle: 'Campagne ESC 2027', statut: 'ouverte', date_debut: plus(-30), date_fin: plus(30), created_at: '2026-11-01T00:00:00Z' };
   const arts = [0, 1, 2, 3, 4, 5].map(i => ({ id: 'a' + i, campagne_id: 'c1', cle: '36652578' + i, gencode: '36652578' + i, code_interne: 'CI' + i,
     designation: ['STYLO BILLE BLEU', 'STYLO BILLE NOIR', 'SET TRACAGE 4 PCS', 'CAHIER A4 96P', 'TROUSSE ECOLE', 'COLLE BATON'][i], ub: i < 3 ? 'TOTAL STYLO' : 'TOTAL PAPIER',
-    colisage: 12 * (1 + i % 2), pa_ht: 5 + i, actif: true, ordre: i, rayon_id: 1, image_url: i === 0 ? 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' : null }));
+    colisage: 12 * (1 + i % 2), pa_ht: 5 + i, actif: true, ordre: i, rayon_id: 1, image_url: i === 0 ? 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' : null, fournisseur_id: i < 2 ? 'f1' : null }));
   const engagements = [{ id: 'e1', campagne_id: 'c1', magasin_id: 'm1', statut: 'engage', engage_le: new Date().toISOString() },
     { id: 'e3', campagne_id: 'c1', magasin_id: 'm3', statut: 'engage', engage_le: new Date().toISOString() },
     { id: 'e4', campagne_id: 'c1', magasin_id: 'm4', statut: 'brouillon' }];
   const lignes = [['e1', 'a0', 3], ['e1', 'a2', 2], ['e3', 'a1', 5], ['e3', 'a4', 1], ['e4', 'a0', 2]].map(([e, a, c]) => ({ engagement_id: e, article_id: a, colis: c }));
-  const d = { regions: [{ id: 1, nom: 'Tanger-Tétouan' }, { id: 2, nom: 'Casablanca-Settat' }], rayons: [{ id: 1, libelle: 'Papeterie' }, { id: 2, libelle: 'Jouets' }],
+  const fournisseurs = [{ id: 'f1', nom: 'BIC', code: 'F-BIC', actif: true }, { id: 'f2', nom: 'MAPED', code: 'F-MAPED', actif: true }, { id: 'fd', nom: 'A MODIFIER APRÈS', code: 'A-MODIFIER', actif: true }];
+  const d = { fournisseurs, regions: [{ id: 1, nom: 'Tanger-Tétouan' }, { id: 2, nom: 'Casablanca-Settat' }], rayons: [{ id: 1, libelle: 'Papeterie' }, { id: 2, libelle: 'Jouets' }],
     magasins, campagnes: [campagne], campagne_articles: arts, campagne_engagements: engagements, campagne_lignes: lignes,
     profiles: [], campagne_budget_liens: [], campagne_journal: [], rpc: {} };
   d.profiles = [{ id: 'u-admin', role: 'admin', nom: 'ADMIN', prenom: 'Test', magasin_id: null, magasin: null },

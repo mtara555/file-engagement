@@ -10,7 +10,7 @@ Application **statique** (HTML + JavaScript, sans build) publiée sur GitHub Pag
 | Tables | `campagnes`, `campagne_articles`, `campagne_engagements`, `campagne_lignes`, `campagne_journal`, `campagne_budget_liens` ; vues `v_campagne_suivi`, `v_campagne_lignes` | `engagements`, `engagement_details`, `validations`, `articles`, `fournisseurs`, `v_budget_magasin` |
 | Partagé | `profiles`, `magasins`, `regions`, `rayons`, authentification | |
 
-**Seul pont entre les deux** : la fonction SQL `transferer_engagement_budget` (script 14), appelée à la validation d'un engagement de campagne. Aucune autre dépendance : le module Campagnes ne lit ni n'écrit les tables Budgets autrement.
+**Seul pont entre les deux** : la fonction SQL `transferer_engagement_budget` (scripts 14 puis 17), appelée à la validation d'un engagement de campagne. Elle crée **un engagement Budget par fournisseur** (`campagne_articles.fournisseur_id`, vide = « A MODIFIER APRÈS »), liés par `campagne_budget_liens`. Aucune autre dépendance : le module Campagnes ne lit ni n'écrit les tables Budgets autrement.
 
 ## Fichiers du module Campagnes
 - `campagne-common.js` : client Supabase (`db`), authentification et menu (`requireAuth`, `renderTopbar`), utilitaires (`toast`, `humanError`, `withBusy`, `fetchAll`, `matchAll`, `resizeImg`), actions partagées (réouverture avec motif, choix du rayon, transfert Budget, partage des images).
@@ -22,7 +22,7 @@ Application **statique** (HTML + JavaScript, sans build) publiée sur GitHub Pag
 `profiles.role` : `admin`, `controleur`, `directeur`, `acheteur` (lecture globale), `magasin` (son magasin uniquement). La sécurité réelle est côté base : RLS + triggers de verrouillage (`trg_engagement_verrou`, `trg_ligne_verrou`, **à ne jamais affaiblir**). Le code client ne fait que masquer les actions. Détail : `RLS_AUDIT.md`.
 
 ## Base de données — scripts dans `sql/` (ordre d'exécution)
-`10_campagnes` → `11_images_articles` → `12_regions_rayons` → `13_reouverture_motif` → `14_transfert_budget` → `15_propager_images` ; `90_audit_rls` = audit en lecture seule. Toujours : sauvegarde, test en recette, puis production.
+`10_campagnes` → `11_images_articles` → `12_regions_rayons` → `13_reouverture_motif` → `14_transfert_budget` → `15_propager_images` → `16_validations_rls` (module Budgets) → `17_fournisseurs_articles` ; `90_audit_rls` = audit en lecture seule. Toujours : sauvegarde, test en recette, puis production.
 
 ## Flux principaux
 1. L'admin crée une campagne et importe les articles (modèle Excel RDC 2027) → `campagne_articles`.

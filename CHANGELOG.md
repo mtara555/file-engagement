@@ -2,6 +2,20 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage sémantique.
 
+## [2.10.0] — 2026-12-06
+### Un engagement de campagne = plusieurs fournisseurs → un engagement Budget par fournisseur
+- Chaque **article de campagne a un fournisseur** (`campagne_articles.fournisseur_id`) : champ dans la fiche article, colonne dans la liste, **attribution en masse** aux articles affichés (filtre UB / recherche), et colonne optionnelle **FOURNISSEUR** dans le fichier Excel RDC 2027 (rapprochement par nom ou code ; fournisseurs inconnus signalés, jamais créés).
+- À la validation, le transfert crée **un engagement Budget par fournisseur** (articles sans fournisseur → « A MODIFIER APRÈS »), le rayon choisi s'applique à tous ; le message indique le nombre d'engagements créés ; re-validation après réouverture : mise à jour tant qu'ils sont en brouillon / en attente.
+- Script `sql/17_fournisseurs_articles.sql` (colonnes, liens multiples, fonction réécrite) — **sauvegarde avant exécution**. Sans lui, l'application fonctionne comme avant (les contrôles fournisseur restent masqués).
+- 23 tests automatisés (4 nouveaux). Cache `file-engagement-v17`.
+- Les 6 engagements déjà transférés restent inchangés (un seul fournisseur « A MODIFIER APRÈS »).
+
+## [2.9.2] — 2026-12-06
+### Correctif — validation des engagements (module Budgets)
+- Si l'écriture du journal `validations` est refusée (politique RLS), le changement de statut de l'engagement est maintenant **annulé** au lieu de laisser un engagement validé sans trace (`validation.html`, `executeAction`).
+- Nouveau script `sql/16_validations_rls.sql` : la table `validations` avait la RLS activée sans aucune politique (audit) → ajout des politiques de lecture et d'écriture (limitées aux engagements visibles par l'utilisateur) et réparation de ENG-2026-000001 resté « valide_directeur » sans journal.
+- Cache `file-engagement-v16`.
+
 ## [2.9.1] — 2026-12-05
 ### Correctif — ancien dashboard (Budgets)
 - Le bouton « 👁 Détail » de « Tous les Engagements » n'affichait qu'un message provisoire (« Module validation à venir en Phase 2 »). Il ouvre maintenant une fenêtre avec l'en-tête de l'engagement (n°, date, magasin, rayon, fournisseur, statut, montant, commentaire — dont l'origine « transfert automatique » depuis une campagne) et la **liste des articles** (code, désignation, quantité, prix, montant, total), plus un lien vers la validation. Seule modification de `dashboard.html`. Test automatisé ajouté (19 tests).

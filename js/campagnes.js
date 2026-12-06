@@ -57,19 +57,45 @@ async function selCamp(id) {
   arts = await fetchAll(() => db.from('campagne_articles').select('*').eq('campagne_id', id).order('ordre'));
   const ubs = [...new Set(arts.map(a => a.ub).filter(Boolean))].sort();
   $('f-ub').innerHTML = '<option value="">Toutes sous-familles (UB)</option>' + ubs.map(u => `<option>${esc(u)}</option>`).join('');
-  renderArts(); $('art-card').scrollIntoView({ behavior: 'smooth' });
+  await loadFou(); renderArts(); $('art-card').scrollIntoView({ behavior: 'smooth' });
+}
+/* Fournisseur par article (sql/17_fournisseurs_articles.sql) : fouOk = colonne disponible */
+let fouList = null, fouOk = false;
+async function loadFou() {
+  if (fouList) return;
+  const [r, t] = await Promise.all([db.from('fournisseurs').select('id,nom,code,actif').order('nom'), db.from('campagne_articles').select('fournisseur_id').limit(1)]);
+  fouList = r.data || []; fouOk = !t.error;
+  document.querySelectorAll('.fou-ui').forEach(el => el.classList.toggle('hide', !fouOk));
+  const opts = '<option value="">— (A MODIFIER APRÈS)</option>' + fouList.filter(f => f.actif !== false && f.code !== 'A-MODIFIER').map(f => `<option value="${esc(String(f.id))}">${esc(f.nom)}</option>`).join('');
+  $('bulk-fou').innerHTML = opts; $('a-fou').innerHTML = opts;
+}
+const fouNom = id => id == null ? '' : ((fouList || []).find(f => String(f.id) === String(id)) || {}).nom || '?';
+function listArts() {
+  const ub = $('f-ub').value, ac = $('f-actif').value;
+  return arts.filter(a => (!ub || a.ub === ub) && (ac === '' || (ac === '1') === a.actif) &&
+    matchAll([a.gencode, a.code_interne, a.designation, a.ub].join(' '), $('q').value));
+}
+async function attribuerFou() {
+  const list = listArts(); if (!list.length) return toast('Aucun article affiché', 'err');
+  const v = $('bulk-fou').value, nom = v ? $('bulk-fou').selectedOptions[0].textContent : 'aucun fournisseur (A MODIFIER APRÈS)';
+  if (!confirm(`Attribuer « ${nom} » aux ${list.length} article(s) affichés ?`)) return;
+  await withBusy('b-fou', 'Attribution…', async () => {
+    try {
+      const ids = list.map(a => a.id);
+      for (let i = 0; i < ids.length; i += 100) { const { error } = await db.from('campagne_articles').update({ fournisseur_id: v || null }).in('id', ids.slice(i, i + 100)); if (error) throw error; }
+      toast(ids.length + ' article(s) mis à jour', 'ok'); await selCamp(cur.id);
+    } catch (e) { toast(humanError(e, 'fournisseur'), 'err'); }
+  });
 }
 function renderArts() {
-  const ub = $('f-ub').value, ac = $('f-actif').value;
-  const list = arts.filter(a => (!ub || a.ub === ub) && (ac === '' || (ac === '1') === a.actif) &&
-    matchAll([a.gencode, a.code_interne, a.designation, a.ub].join(' '), $('q').value));
+  const list = listArts();
   $('art-count').textContent = list.length + ' / ' + arts.length + ' articles';
   $('art-body').innerHTML = list.slice(0, 400).map(a => `<tr style="${a.actif ? '' : 'opacity:.5'}">
     <td><input type="checkbox" ${a.actif ? 'checked' : ''} onchange="toggleArt('${a.id}',this.checked)"></td>
     <td>${a.image_url ? `<img class="thumb" loading="lazy" src="${esc(a.image_url)}" onclick="openArt('${a.id}')">` : `<span class="noimg" style="cursor:pointer" onclick="openArt('${a.id}')">+</span>`}</td><td>${esc(a.gencode)}</td><td>${esc(a.code_interne)}</td><td>${esc(a.designation)}</td><td>${esc(a.dep)}</td><td>${esc(a.ub)}</td>
-    <td>${esc(a.etat)}</td><td class="n">${a.colisage}</td><td class="n">${a.pa_ht == null ? '—' : nf(a.pa_ht, 4)}</td>
+    <td>${esc(a.etat)}</td><td class="fou-ui ${fouOk ? '' : 'hide'}" style="font-size:12px">${a.fournisseur_id != null ? esc(fouNom(a.fournisseur_id)) : '<span class="muted">—</span>'}</td><td class="n">${a.colisage}</td><td class="n">${a.pa_ht == null ? '—' : nf(a.pa_ht, 4)}</td>
     <td><button class="btn sm ghost" onclick="openArt('${a.id}')">✎</button></td></tr>`).join('') +
-    (list.length > 400 ? `<tr><td colspan="11" class="muted">400 premières lignes affichées — affinez la recherche.</td></tr>` : '');
+    (list.length > 400 ? `<tr><td colspan="12" class="muted">400 premières lignes affichées — affinez la recherche.</td></tr>` : '');
 }
 async function toggleArt(id, v) {
   const { error } = await db.from('campagne_articles').update({ actif: v }).eq('id', id);
@@ -84,6 +110,7 @@ async function openArt(id) {
   $('a-g').value = a.gencode || ''; $('a-ci').value = a.code_interne || ''; $('a-des').value = a.designation || '';
   $('a-dep').value = a.dep || ''; $('a-ub').value = a.ub || ''; $('a-etat').value = a.etat || ''; $('a-cond').value = a.colisage || 1; $('a-pa').value = a.pa_ht ?? '';
   $('a-ray').innerHTML = '<option value="">—</option>' + rayList.filter(r => r.actif !== false || String(r.id) === String(a.rayon_id)).map(r => `<option value="${r.id}">${esc(r.libelle)}</option>`).join(''); $('a-ray').value = a.rayon_id || '';
+  await loadFou(); $('a-fou').value = a.fournisseur_id != null ? String(a.fournisseur_id) : '';
   imgFile = null; rmFlag = false; $('a-img').value = ''; showPrev(a.image_url);
   $('m-art').classList.add('on');
 }
@@ -98,6 +125,7 @@ async function saveArt() {
   const row = { campagne_id: cur.id, cle: g || 'CI' + ci, gencode: g || null, code_interne: ci || null, designation: des,
     dep: $('a-dep').value.trim() || null, ub: $('a-ub').value.trim() || null, etat: $('a-etat').value || null, rayon_id: $('a-ray').value || null, colisage: cond,
     pa_ht: $('a-pa').value === '' ? null : parseFloat($('a-pa').value) };
+  if (fouOk) row.fournisseur_id = $('a-fou').value || null;
   if (imgFile) {
     try {
       const blob = await resizeImg(imgFile); const path = `${cur.id}/${row.cle.replace(/[^A-Za-z0-9_-]/g, '_')}-${Date.now()}.jpg`;
@@ -125,13 +153,22 @@ async function importXlsx(inp) {
 async function confirmImport() {
   $('imp-go').disabled = true;
   try {
-    const rows = pending.articles.map(a => ({ ...a, campagne_id: cur.id }));
+    await loadFou();
+    const rows = pending.articles.map(({ fou_nom, ...a }) => ({ ...a, campagne_id: cur.id }));
     for (let i = 0; i < rows.length; i += 200) {
       const { error } = await db.from('campagne_articles').upsert(rows.slice(i, i + 200), { onConflict: 'campagne_id,cle' });
       if (error) throw error;
     }
+    let fouMsg = '';
+    if (fouOk) {   // colonne FOURNISSEUR du fichier → fournisseur_id (rapprochement par nom ou code)
+      const idx = new Map(); (fouList || []).forEach(f => { idx.set(norm(f.nom), f.id); if (f.code) idx.set(norm(f.code), f.id); });
+      const byF = new Map(), inconnus = new Set();
+      pending.articles.forEach(a => { if (!a.fou_nom) return; const id = idx.get(norm(a.fou_nom)); if (id == null) inconnus.add(a.fou_nom); else { if (!byF.has(id)) byF.set(id, []); byF.get(id).push(a.cle); } });
+      let nb = 0; for (const [id, keys] of byF) for (let i = 0; i < keys.length; i += 100) { const { error } = await db.from('campagne_articles').update({ fournisseur_id: id }).eq('campagne_id', cur.id).in('cle', keys.slice(i, i + 100)); if (error) throw error; nb += Math.min(100, keys.length - i); }
+      fouMsg = (nb ? ' · ' + nb + ' fournisseur(s) attribué(s)' : '') + (inconnus.size ? ' · fournisseurs inconnus ignorés : ' + [...inconnus].slice(0, 3).join(', ') + (inconnus.size > 3 ? '…' : '') : '');
+    }
     const repris = await propagerImages(cur.id, 'depuis', false);
-    closeM('m-imp'); toast(rows.length + ' articles importés' + (repris ? ' · ' + repris + ' image(s) reprise(s) d\'autres campagnes' : ''), 'ok'); await loadCamps(); await selCamp(cur.id);
+    closeM('m-imp'); toast(rows.length + ' articles importés' + fouMsg + (repris ? ' · ' + repris + ' image(s) reprise(s) d\'autres campagnes' : ''), 'ok'); await loadCamps(); await selCamp(cur.id);
   } catch (e) { toast(humanError(e, 'campagnes'), 'err'); }
   $('imp-go').disabled = false;
 }

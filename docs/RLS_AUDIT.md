@@ -1,6 +1,6 @@
 # Audit et documentation des politiques RLS — module Campagnes (T2.4)
 
-Source : scripts `sql/10`, `11`, `12`, `13`. **Cet état documente les scripts ; l'état réel de la base doit être confirmé avec `sql/90_audit_rls.sql`** (écarts à reporter dans le « document d'écart » de la Phase 0.2).
+Source : scripts `sql/10`, `11`, `12`, `13`, `18`, `19` (cycle de vie brouillon / soumis / engagé / rejeté ; fonction `est_validateur()`). **Cet état documente les scripts ; l'état réel de la base doit être confirmé avec `sql/90_audit_rls.sql`** (écarts à reporter dans le « document d'écart » de la Phase 0.2).
 
 Fonctions de rôle (toutes `security definer`, `search_path = public`) : `est_admin()` (profil.role = admin), `est_lecteur_global()` (admin, contrôleur, directeur, acheteur), `est_mon_magasin(id)` (profil.magasin_id = id).
 
@@ -9,9 +9,9 @@ Fonctions de rôle (toutes `security definer`, `search_path = public`) : `est_ad
 |---|---|---|
 | `campagnes` | tout utilisateur connecté | admin (insert/update/delete) |
 | `campagne_articles` | articles actifs ; tous si lecteur global | admin |
-| `campagne_engagements` | lecteur global ou magasin concerné | insert/update : admin ou magasin concerné · delete : admin |
+| `campagne_engagements` | lecteur global ou magasin concerné | insert : admin ou magasin concerné · update : admin, magasin concerné, ou validateur (statut `soumis`) · delete : admin |
 | `campagne_lignes` | lecteur global ou magasin de l'engagement | admin ou magasin de l'engagement (via l'engagement) |
-| `campagne_journal` | lecteur global | **aucune politique d'écriture** : alimenté uniquement par triggers / fonction `rouvrir_engagement` |
+| `campagne_journal` | lecteur global | **aucune politique d'écriture et droits INSERT/UPDATE/DELETE retirés** (sql/19) : alimenté uniquement par les triggers |
 | `regions`, `rayons` | à confirmer (table antérieure aux scripts) | admin |
 | `storage.objects` (bucket `articles`) | bucket public (+ politique `articles_img_select` à ajouter, cf. CHANGELOG 2.2.0) | admin (insert/update/delete) |
 | vues `v_campagne_*` | `security_invoker` : respectent le RLS de l'utilisateur | — |

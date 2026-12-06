@@ -2,6 +2,11 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage sémantique.
 
+## [2.9.1] — 2026-12-05
+### Correctif — ancien dashboard (Budgets)
+- Le bouton « 👁 Détail » de « Tous les Engagements » n'affichait qu'un message provisoire (« Module validation à venir en Phase 2 »). Il ouvre maintenant une fenêtre avec l'en-tête de l'engagement (n°, date, magasin, rayon, fournisseur, statut, montant, commentaire — dont l'origine « transfert automatique » depuis une campagne) et la **liste des articles** (code, désignation, quantité, prix, montant, total), plus un lien vers la validation. Seule modification de `dashboard.html`. Test automatisé ajouté (19 tests).
+- Cache `file-engagement-v15`.
+
 ## [2.9.0] — 2026-12-05
 ### Phase 4 (partielle) — tests et documentation
 - T4.3 : **18 tests automatisés de bout en bout** (Playwright, navigateur réel, API Supabase simulée) : redirections par rôle, sauvegarde automatique, verrouillage, validation + transfert Budget, réouverture avec motif, recherche, consolidé, rapport PDF, dashboard, smartphone. Exécution : `npm test` ; automatique sur chaque Pull Request (`.github/workflows/tests.yml`).

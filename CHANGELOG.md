@@ -2,6 +2,14 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage sémantique.
 
+## [2.12.0] — 2026-12-06
+### Audit du 06/12/2026 — Phase 2 (politiques RLS)
+- Nouveau script `sql/19_rls_cycle_vie.sql` (**sauvegarde avant exécution**, relançable, après `18_cycle_vie.sql`) : politiques des tables `campagne_*` recréées de façon explicite.
+- Seul changement fonctionnel : un **validateur** (`est_validateur()` : admin, acheteur ; directeur au choix) peut modifier un engagement au statut `soumis` ; les transitions exactes restent contrôlées par `trg_engagement_verrou`. Contrôleur et directeur restent en lecture seule ; un magasin ne voit et ne modifie que le sien.
+- `campagne_journal` : droits d'écriture directs retirés (alimenté uniquement par les triggers).
+- Contrôles fournis en fin de script (politiques réelles, politique SELECT du bucket `articles`). `docs/RLS_AUDIT.md` mis à jour.
+- Frontend inchangé : l'écran de validation par l'acheteur arrive en Phase 3 (le transfert Budget sera alors ouvert au validateur).
+
 ## [2.11.0] — 2026-12-06
 ### Audit du 06/12/2026 — Phase 0 (nettoyage) et Phase 1 (cycle de vie)
 - **Phase 0** : suppression du dossier imbriqué `file-engagement-v2.9.2/` (copie plus ancienne du projet, sans `17_fournisseurs_articles.sql`) ; `sw.js` et `manifest.json` vérifiés (tous les fichiers listés existent). Aucun fichier servi n'a changé : le cache reste `file-engagement-v17`.

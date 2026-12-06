@@ -30,8 +30,8 @@ async function loadEng() {
   if (ee) throw ee;
   eng = e; vals = {}; saved = {}; lienBudget = null;
   if (eng && eng.statut === 'engage') {
-    const { data: lk } = await db.from('campagne_budget_liens').select('budget_engagement_id').eq('engagement_id', eng.id).maybeSingle();
-    lienBudget = lk ? lk.budget_engagement_id : null;
+    const { data: lk } = await db.from('campagne_budget_liens').select('budget_engagement_id').eq('engagement_id', eng.id);
+    lienBudget = lk?.length ? lk.length : null;
   }
   if (eng) {
     const l = await fetchAll(() => db.from('campagne_lignes').select('article_id,colis').eq('engagement_id', eng.id).order('article_id'));
@@ -43,7 +43,7 @@ async function loadEng() {
   $('st-badge').innerHTML = `<span class="badge b-${st}">${st === 'engage' ? 'Engagé le ' + new Date(eng.engage_le).toLocaleDateString('fr-FR') : st === 'brouillon' ? 'Brouillon' : 'Non commencé'}</span>`;
   const o = campagneOuverte(c);
   $('banner').innerHTML = !o ? `<div class="banner ${ME.isAdmin ? 'warn' : 'err'}">Campagne fermée${c.date_fin ? ' (fin le ' + c.date_fin + ')' : ''} : ${ME.isAdmin ? 'modification réservée à l\'administrateur.' : 'saisie impossible.'}</div>`
-    : st === 'engage' ? '<div class="banner ok">Engagement validé' + (lienBudget ? ' et transféré au Budget' : ' — pas encore transféré au Budget') + '. Seul l\'administrateur peut le rouvrir.</div>'
+    : st === 'engage' ? '<div class="banner ok">Engagement validé' + (lienBudget ? ' et transféré au Budget' + (lienBudget > 1 ? ' (' + lienBudget + ' engagements, un par fournisseur)' : '') : ' — pas encore transféré au Budget') + '. Seul l\'administrateur peut le rouvrir.</div>'
     : `<div class="banner warn">Saisissez le nombre de <b>colis</b> par article${c.date_fin ? ' avant le ' + c.date_fin : ''}. N'oubliez pas d'enregistrer puis de valider.</div>`;
   const L = locked();
   ['b-save', 'b-valid', 'b-imp'].forEach(i => $(i).disabled = L);

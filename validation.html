@@ -856,7 +856,11 @@ async function executeAction(engId, type, comment) {
         commentaire:   comment || null,
         valideur_id:   currentUser.id
     });
-    if (e2) throw e2;
+    if (e2) {
+        // Le journal n'a pas pu être écrit : on annule le changement de statut pour ne pas laisser un engagement validé sans trace
+        await db.from('engagements').update({ statut: eng.statut, updated_at: new Date().toISOString() }).eq('id', engId);
+        throw e2;
+    }
 
     // Envoyer notification au créateur de l'engagement
     const { data: fullEng } = await db.from('engagements').select('created_by,numero').eq('id',engId).single();

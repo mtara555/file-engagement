@@ -2,6 +2,18 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage sémantique.
 
+## [2.11.0] — 2026-12-06
+### Audit du 06/12/2026 — Phase 0 (nettoyage) et Phase 1 (cycle de vie)
+- **Phase 0** : suppression du dossier imbriqué `file-engagement-v2.9.2/` (copie plus ancienne du projet, sans `17_fournisseurs_articles.sql`) ; `sw.js` et `manifest.json` vérifiés (tous les fichiers listés existent). Aucun fichier servi n'a changé : le cache reste `file-engagement-v17`.
+- **Phase 1** — nouveau script `sql/18_cycle_vie.sql` (**sauvegarde avant exécution**, relançable, non destructif) :
+  - statuts `brouillon → soumis → engage` et `soumis → rejete` ; colonnes `motif_rejet`, `motif_reouverture`, `soumis_le`, `soumis_par` ;
+  - `trg_engagement_verrou` renforcé : transitions contrôlées par rôle (magasin : soumettre ; validateur : valider / rejeter un engagement soumis ; admin : tout), **motif obligatoire (≥ 5 car.)** pour rejeter et pour rouvrir, colonnes de traçabilité non modifiables directement ;
+  - `trg_ligne_verrou` : saisie verrouillée en `soumis` et `engage` (non-admin), possible en `brouillon` et `rejete` ;
+  - `campagne_journal` enrichi (`motif`, `old_statut`, `new_statut`) avec rattrapage de l'historique ; le motif de réouverture est désormais dans la **même ligne** `reouverture` (plus de ligne `motif_reouverture` séparée) ;
+  - fonction `est_validateur()` (admin, acheteur ; directeur à confirmer) ; index sur `statut`, `campagne_id`, `magasin_id`, `article_id`, `engagement_id` (le couple `(campagne_id, magasin_id)` est déjà couvert par la contrainte unique) ;
+  - compatibilité transitoire : le magasin peut encore passer `brouillon → engage` directement jusqu'au déploiement de la Phase 3.
+- Les engagements existants (`brouillon`, `engage`) ne sont pas modifiés. Frontend inchangé (Phase 3). Les politiques RLS ne changent qu'en Phase 2 : un acheteur ne peut pas encore valider.
+
 ## [2.10.0] — 2026-12-06
 ### Un engagement de campagne = plusieurs fournisseurs → un engagement Budget par fournisseur
 - Chaque **article de campagne a un fournisseur** (`campagne_articles.fournisseur_id`) : champ dans la fiche article, colonne dans la liste, **attribution en masse** aux articles affichés (filtre UB / recherche), et colonne optionnelle **FOURNISSEUR** dans le fichier Excel RDC 2027 (rapprochement par nom ou code ; fournisseurs inconnus signalés, jamais créés).

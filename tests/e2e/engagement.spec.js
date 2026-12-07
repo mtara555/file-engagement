@@ -29,14 +29,76 @@ test('campagne fermée : saisie bloquée pour un non-admin', async ({ page }) =>
   await page.goto('/engagement.html'); await expect(page.locator('input.q').first()).toBeDisabled();
 });
 
-test('validation : choix du rayon puis transfert vers le Budget (v2.5)', async ({ page }) => {
-  const { calls } = await setup(page, { role: 'magasin', data: { rpc: { transferer_engagement_budget: { body: 'budget-1' } } } });
+/* fabrique : chaque test part de données neuves (les PATCH simulés modifient les objets en place) */
+const soumis = () => ({ campagne_engagements: [{ id: 'e4', campagne_id: 'c1', magasin_id: 'm4', statut: 'soumis', soumis_le: new Date().toISOString() }], campagne_lignes: [{ engagement_id: 'e4', article_id: 'a0', colis: 2 }] });
+
+test('soumission : le magasin soumet son engagement (statut « soumis »), sans choix de rayon ni transfert Budget (Phase 3)', async ({ page }) => {
+  const { calls } = await setup(page, { role: 'magasin' });
   page.on('dialog', d => d.accept());
   await page.goto('/engagement.html'); await expect(page.locator('input.q')).toHaveCount(6);
+  await expect(page.locator('#b-approve')).toBeHidden(); await expect(page.locator('#b-reject')).toBeHidden();
   await qty(page, 0).fill('3'); await qty(page, 0).press('Tab');
-  await page.click('#b-valid'); await page.selectOption('#mr-sel', '1'); await page.click('#mr-ok');
-  await expect.poll(() => calls.find(c => c.rpc === 'transferer_engagement_budget')?.body).toEqual({ p_engagement_id: 'new-campagne_engagements', p_rayon_id: '1' });
+  await page.click('#b-valid');
+  await expect.poll(() => calls.some(c => c.method === 'PATCH' && c.table === 'campagne_engagements' && c.body.statut === 'soumis')).toBeTruthy();
+  expect(calls.some(c => c.body?.statut === 'engage')).toBeFalsy();
+  expect(calls.some(c => c.rpc === 'transferer_engagement_budget')).toBeFalsy();
+  await expect(page.locator('#banner')).toContainText('en attente de validation'); await expect(qty(page, 0)).toBeDisabled();
+  await expect(page.locator('#st-badge')).toContainText('Soumis');
+});
+
+test('engagement soumis : saisie verrouillée pour le magasin, ni soumission ni validation proposées', async ({ page }) => {
+  await setup(page, { role: 'magasin', data: { campagne_engagements: [{ id: 'e2', campagne_id: 'c1', magasin_id: 'm2', statut: 'soumis', soumis_le: new Date().toISOString() }], campagne_lignes: [{ engagement_id: 'e2', article_id: 'a0', colis: 2 }] } });
+  await page.goto('/engagement.html'); await expect(page.locator('#banner')).toContainText('en attente de validation');
+  await expect(qty(page, 0)).toBeDisabled(); await expect(page.locator('#b-valid')).toBeHidden(); await expect(page.locator('#b-approve')).toBeHidden(); await expect(page.locator('#b-reopen')).toBeHidden();
+});
+
+test('engagement rejeté : motif affiché, saisie rouverte, le magasin peut resoumettre', async ({ page }) => {
+  const { calls } = await setup(page, { role: 'magasin', data: { campagne_engagements: [{ id: 'e2', campagne_id: 'c1', magasin_id: 'm2', statut: 'rejete', motif_rejet: 'Quantités trop élevées' }], campagne_lignes: [{ engagement_id: 'e2', article_id: 'a0', colis: 2 }] } });
+  page.on('dialog', d => d.accept());
+  await page.goto('/engagement.html'); await expect(page.locator('#banner')).toContainText('Quantités trop élevées');
+  await expect(qty(page, 0)).toBeEnabled(); await expect(page.locator('#b-valid')).toBeVisible();
+  await page.click('#b-valid');
+  await expect.poll(() => calls.some(c => c.method === 'PATCH' && c.table === 'campagne_engagements' && c.body.statut === 'soumis')).toBeTruthy();
+});
+
+test('acheteur : consulte un engagement soumis en lecture seule, le valide (rayon de la campagne, sans le redemander, puis transfert Budget)', async ({ page }) => {
+  const { calls } = await setup(page, { role: 'acheteur', data: { ...soumis(), rpc: { transferer_engagement_budget: { body: 'budget-1' } } } });
+  page.on('dialog', d => d.accept());
+  await page.goto('/engagement.html?camp=c1&mag=m4'); await expect(page.locator('input.q')).toHaveCount(6);
+  await expect(page.locator('#banner')).toContainText('à valider ou à rejeter');
+  await expect(qty(page, 0)).toBeDisabled(); await expect(page.locator('#b-save')).toBeHidden(); await expect(page.locator('#b-valid')).toBeHidden(); await expect(page.locator('#b-reopen')).toBeHidden();
+  await expect(page.locator('#s-camp option:checked')).toContainText('rayon Papeterie');
+  await page.click('#b-approve');
+  await expect.poll(() => calls.find(c => c.rpc === 'transferer_engagement_budget')?.body).toEqual({ p_engagement_id: 'e4', p_rayon_id: '1' });
+  await expect(page.locator('#mr-sel')).toHaveCount(0);   // le rayon n'est pas redemandé
   expect(calls.some(c => c.method === 'PATCH' && c.table === 'campagne_engagements' && c.body.statut === 'engage')).toBeTruthy();
+});
+
+test('acheteur : le rejet exige un motif (5 caractères), puis est transmis avec l\'engagement', async ({ page }) => {
+  const { calls } = await setup(page, { role: 'acheteur', data: soumis() });
+  let reponse = 'abc'; page.on('dialog', d => d.type() === 'prompt' ? d.accept(reponse) : d.accept());
+  await page.goto('/engagement.html?camp=c1&mag=m4'); await expect(page.locator('input.q')).toHaveCount(6);
+  await page.click('#b-reject'); await expect(page.locator('#toast')).toContainText('Motif obligatoire');
+  expect(calls.some(c => c.method === 'PATCH')).toBeFalsy();
+  reponse = 'Prix à revoir avec le fournisseur'; await page.click('#b-reject');
+  await expect.poll(() => calls.find(c => c.method === 'PATCH' && c.table === 'campagne_engagements')?.body).toEqual({ statut: 'rejete', motif_rejet: 'Prix à revoir avec le fournisseur' });
+});
+
+test('campagne ancienne sans rayon : le rayon est demandé à la validation (repli)', async ({ page }) => {
+  const { calls } = await setup(page, { role: 'acheteur', data: { ...soumis(), campagnes: [{ id: 'c1', code: 'RDC2027', libelle: 'Campagne ESC 2027', statut: 'ouverte', date_debut: plus(-30), date_fin: plus(30), created_at: '2026-11-01T00:00:00Z' }], rpc: { transferer_engagement_budget: { body: 'budget-1' } } } });
+  page.on('dialog', d => d.accept());
+  await page.goto('/engagement.html?camp=c1&mag=m4'); await expect(page.locator('input.q')).toHaveCount(6);
+  await page.click('#b-approve'); await page.selectOption('#mr-sel', '2'); await page.click('#mr-ok');
+  await expect.poll(() => calls.find(c => c.rpc === 'transferer_engagement_budget')?.body).toEqual({ p_engagement_id: 'e4', p_rayon_id: '2' });
+});
+
+test('directeur et contrôleur : pas d\'écran de validation (redirigés vers le consolidé, lecture seule)', async ({ page }) => {
+  for (const role of ['directeur', 'controleur']) {
+    await setup(page, { role, data: soumis() });
+    await page.goto('/engagement.html'); await expect(page).toHaveURL(/consolide\.html/);
+    await expect(page.locator('#b-suivi tr').first()).toBeVisible();
+    await expect(page.locator('#b-suivi button')).toHaveCount(0); await expect(page.locator('#b-suivi a')).toHaveCount(0);
+  }
 });
 
 test('réouverture : réservée à l\'admin, motif obligatoire transmis au serveur (T2.5)', async ({ page }) => {

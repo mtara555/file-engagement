@@ -1,24 +1,30 @@
+let rayNom = {};
 let camps = [], mags = [], arts = [], eng = null, vals = {}, saved = {}, parsed = null, pickBlock = null;
 
 (async () => {
   if (!await requireAuth('engagement.html')) return;
-  if (ME.isGlobal && !ME.isAdmin) { location.href = 'consolide.html'; return; }
-  if (ME.isAdmin) {
+  if (ME.isGlobal && !ME.isValidateur) { location.href = 'consolide.html'; return; }   // contrôleur / directeur : lecture seule via le consolidé
+  if (ME.isGlobal) {   // admin et validateurs choisissent le magasin
     const { data } = await db.from('magasins').select('id,code,nom').order('nom'); mags = data || [];
     $('s-mag').innerHTML = mags.map(m => `<option value="${m.id}">${esc(m.nom)}</option>`).join(''); $('s-mag').classList.remove('hide');
     if (ME.magasin_id) $('s-mag').value = ME.magasin_id;
   } else if (!ME.magasin_id) { $('banner').innerHTML = '<div class="banner err">Votre compte n\'est lié à aucun magasin. Contactez l\'administrateur.</div>'; return; }
   const { data } = await db.from('campagnes').select('*').neq('statut', 'archivee').order('created_at', { ascending: false });
   camps = data || [];
+  const { data: ry } = await db.from('rayons').select('id,libelle'); rayNom = Object.fromEntries((ry || []).map(r => [String(r.id), r.libelle]));
   if (!camps.length) { $('banner').innerHTML = '<div class="banner warn">Aucune campagne disponible pour le moment.</div>'; return; }
-  $('s-camp').innerHTML = camps.map(c => `<option value="${c.id}">${esc(c.code)} — ${esc(c.libelle)}${campagneOuverte(c) ? '' : ' (fermée)'}</option>`).join('');
+  $('s-camp').innerHTML = camps.map(c => `<option value="${c.id}">${esc(c.code)} — ${esc(c.libelle)}${c.rayon_id != null && rayNom[String(c.rayon_id)] ? ' · rayon ' + esc(rayNom[String(c.rayon_id)]) : ''}${campagneOuverte(c) ? '' : ' (fermée)'}</option>`).join('');
   const open = camps.find(campagneOuverte); if (open) $('s-camp').value = open.id;
+  const qs = new URLSearchParams(location.search);   // lien direct depuis le consolidé : ?camp=<id>&mag=<id>
+  if (qs.get('camp') && camps.some(c => c.id === qs.get('camp'))) $('s-camp').value = qs.get('camp');
+  if (qs.get('mag') && ME.isGlobal && mags.some(m => String(m.id) === qs.get('mag'))) $('s-mag').value = qs.get('mag');
   loadEng();
 })();
 
-const magId = () => ME.isAdmin ? $('s-mag').value : ME.magasin_id;
+const magId = () => ME.isGlobal ? $('s-mag').value : ME.magasin_id;
 const camp = () => camps.find(c => c.id === $('s-camp').value);
-const locked = () => !ME.isAdmin && (!campagneOuverte(camp()) || eng?.statut === 'engage');
+const readOnly = () => ME.isGlobal && !ME.isAdmin;   // validateur non-admin : consultation + validation / rejet uniquement
+const locked = () => readOnly() || (!ME.isAdmin && (!campagneOuverte(camp()) || ['soumis', 'engage'].includes(eng?.statut)));
 
 let lienBudget = null;
 async function loadEng() {
@@ -40,17 +46,28 @@ async function loadEng() {
   const ubs = [...new Set(arts.map(a => a.ub).filter(Boolean))].sort();
   $('f-ub').innerHTML = '<option value="">Toutes UB</option>' + ubs.map(u => `<option>${esc(u)}</option>`).join('');
   const st = eng?.statut || 'non_commence';
-  $('st-badge').innerHTML = `<span class="badge b-${st}">${st === 'engage' ? 'Engagé le ' + new Date(eng.engage_le).toLocaleDateString('fr-FR') : st === 'brouillon' ? 'Brouillon' : 'Non commencé'}</span>`;
-  const o = campagneOuverte(c);
-  $('banner').innerHTML = !o ? `<div class="banner ${ME.isAdmin ? 'warn' : 'err'}">Campagne fermée${c.date_fin ? ' (fin le ' + c.date_fin + ')' : ''} : ${ME.isAdmin ? 'modification réservée à l\'administrateur.' : 'saisie impossible.'}</div>`
-    : st === 'engage' ? '<div class="banner ok">Engagement validé' + (lienBudget ? ' et transféré au Budget' + (lienBudget > 1 ? ' (' + lienBudget + ' engagements, un par fournisseur)' : '') : ' — pas encore transféré au Budget') + '. Seul l\'administrateur peut le rouvrir.</div>'
-    : `<div class="banner warn">Saisissez le nombre de <b>colis</b> par article${c.date_fin ? ' avant le ' + c.date_fin : ''}. N'oubliez pas d'enregistrer puis de valider.</div>`;
+  const dt = d => d ? new Date(d).toLocaleDateString('fr-FR') : '';
+  $('st-badge').innerHTML = statutBadge(st, st === 'engage' ? ' le ' + dt(eng.engage_le) : st === 'soumis' && eng.soumis_le ? ' le ' + dt(eng.soumis_le) : '');
+  const o = campagneOuverte(c), ro = readOnly();
+  const closedNote = !o ? ` La campagne est fermée${c.date_fin ? ' (fin le ' + c.date_fin + ')' : ''} : ${ME.isAdmin ? 'seul l\'administrateur peut intervenir.' : 'contactez l\'administrateur.'}` : '';
+  let bn;
+  if (st === 'engage') bn = '<div class="banner ok">Engagement validé' + (lienBudget ? ' et transféré au Budget' + (lienBudget > 1 ? ' (' + lienBudget + ' engagements, un par fournisseur)' : '') : ' — pas encore transféré au Budget') + '. Seul l\'administrateur peut le rouvrir.</div>';
+  else if (st === 'soumis') bn = canValidate(eng) ? '<div class="banner warn">Engagement soumis' + (eng.soumis_le ? ' le ' + dt(eng.soumis_le) : '') + ' : <b>à valider ou à rejeter</b> (motif obligatoire en cas de rejet).</div>'
+    : '<div class="banner warn">Engagement soumis' + (eng.soumis_le ? ' le ' + dt(eng.soumis_le) : '') + ' : en attente de validation par l\'acheteur. Saisie verrouillée.</div>';
+  else if (st === 'rejete') bn = `<div class="banner err">Engagement <b>rejeté</b> — motif : ${esc(eng.motif_rejet || 'non précisé')}.${ro ? '' : ' Corrigez la saisie puis soumettez-le à nouveau.'}${closedNote}</div>`;
+  else if (!o) bn = `<div class="banner ${ME.isAdmin ? 'warn' : 'err'}">Campagne fermée${c.date_fin ? ' (fin le ' + c.date_fin + ')' : ''} : ${ME.isAdmin ? 'modification réservée à l\'administrateur.' : 'saisie impossible.'}</div>`;
+  else if (ro) bn = '<div class="banner warn">' + (st === 'non_commence' ? 'Aucune saisie pour ce magasin sur cette campagne.' : 'Brouillon en cours de saisie par le magasin : rien à valider pour le moment.') + '</div>';
+  else bn = (eng?.motif_reouverture ? `<div class="banner err">Engagement rouvert par l'administrateur — motif : ${esc(eng.motif_reouverture)}.</div>` : '')
+    + `<div class="banner warn">Saisissez le nombre de <b>colis</b> par article${c.date_fin ? ' avant le ' + c.date_fin : ''}. N'oubliez pas d'enregistrer puis de <b>soumettre pour validation</b>.</div>`;
+  $('banner').innerHTML = bn;
   const L = locked();
-  ['b-save', 'b-valid', 'b-imp'].forEach(i => $(i).disabled = L);
-  $('b-reopen').classList.toggle('hide', !(ME.isAdmin && st === 'engage'));
-  $('b-transfer').classList.toggle('hide', !(st === 'engage' && !lienBudget));
+  ['b-save', 'b-imp'].forEach(i => { $(i).disabled = L; $(i).classList.toggle('hide', ro); });
+  $('b-valid').disabled = L; $('b-valid').classList.toggle('hide', !canSubmit(eng, c));
+  $('b-approve').classList.toggle('hide', !canValidate(eng)); $('b-reject').classList.toggle('hide', !canValidate(eng));
+  $('b-reopen').classList.toggle('hide', !canReopen(eng));
+  $('b-transfer').classList.toggle('hide', !(st === 'engage' && !lienBudget && ME.isValidateur));
   render();
-  lastCtx = { camp: $('s-camp').value, mag: ME.isAdmin ? $('s-mag').value : null };
+  lastCtx = { camp: $('s-camp').value, mag: ME.isGlobal ? $('s-mag').value : null };
   } catch (e) {
     $('body').innerHTML = '';
     $('banner').innerHTML = `<div class="banner err">${esc(humanError(e, 'chargement'))} <button class="btn sm" onclick="loadEng()">Réessayer</button></div>`;
@@ -97,7 +114,7 @@ window.addEventListener('beforeunload', e => { if (dirtyCount() > 0) { e.prevent
 let lastCtx = null;
 function changeCtx() {
   if (dirtyCount() > 0 && !confirm('Des modifications ne sont pas enregistrées. Changer de magasin ou de campagne les fera perdre. Continuer ?')) {
-    if (lastCtx) { $('s-camp').value = lastCtx.camp; if (ME.isAdmin) $('s-mag').value = lastCtx.mag; }
+    if (lastCtx) { $('s-camp').value = lastCtx.camp; if (ME.isGlobal) $('s-mag').value = lastCtx.mag; }
     return;
   }
   loadEng();
@@ -135,7 +152,7 @@ async function saveCore(silent) {
     for (let i = 0; i < up.length; i += 200) { const { error } = await db.from('campagne_lignes').upsert(up.slice(i, i + 200), { onConflict: 'engagement_id,article_id' }); if (error) throw error; }
     for (let i = 0; i < del.length; i += 100) { const { error } = await db.from('campagne_lignes').delete().eq('engagement_id', eng.id).in('article_id', del.slice(i, i + 100)); if (error) throw error; }
     saved = snap; autoOff = false; refreshMarks();
-    if (eng.statut !== 'engage') await db.from('campagne_engagements').update({ updated_at: new Date().toISOString() }).eq('id', eng.id);
+    if (EDITABLE.includes(eng.statut)) await db.from('campagne_engagements').update({ updated_at: new Date().toISOString() }).eq('id', eng.id);
     if (!silent) { toast('Brouillon enregistré', 'ok'); render(); }
     return true;
   } catch (e) { toast(humanError(e, 'engagement'), 'err'); return false; }
@@ -152,23 +169,27 @@ async function autoSave() {
   else { autoOff = true; $('autosave').textContent = '⚠ Enregistrement automatique en pause : utilisez « Enregistrer le brouillon »'; }
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) autoSave(); });
-async function validate() {
+async function submitEng() {
   const nb = Object.keys(vals).length;
   if (!nb) return toast('Aucune quantité saisie', 'err');
-  if (!confirm(`Valider l'engagement (${nb} articles, ${$('t-colis').textContent} colis) ?\nAprès validation, la saisie est verrouillée et l'engagement est transmis au module Budgets (soumis pour validation).`)) return;
-  const rayon = await choisirRayon(); if (!rayon) return;
-  await withBusy('b-valid', 'Validation…', async () => {
+  if (!confirm(`Soumettre l'engagement pour validation (${nb} articles, ${$('t-colis').textContent} colis) ?\nAprès soumission, la saisie est verrouillée jusqu'à la décision de l'acheteur (validation ou rejet motivé).`)) return;
+  await withBusy('b-valid', 'Envoi…', async () => {
     if (!await save(true)) return;
-    const { error } = await db.from('campagne_engagements').update({ statut: 'engage' }).eq('id', eng.id);
-    if (error) return toast(humanError(error, 'validation'), 'err');
-    toast('Engagement validé', 'ok');
-    await transfererVersBudget(eng.id, rayon);
+    const { error } = await db.from('campagne_engagements').update({ statut: 'soumis' }).eq('id', eng.id);
+    if (error) return toast(humanError(error, 'soumission'), 'err');
+    toast('Engagement soumis pour validation', 'ok');
     loadEng();
   });
 }
+async function approveEng() {
+  await withBusy('b-approve', 'Validation…', async () => { if (await validerEngagement(eng.id, camp())) loadEng(); });
+}
+async function rejectEng() {
+  await withBusy('b-reject', 'Rejet…', async () => { if (await rejeterEngagement(eng.id)) loadEng(); });
+}
 
 async function retryTransfer() {
-  const rayon = await choisirRayon(); if (!rayon) return;
+  const rayon = camp()?.rayon_id != null ? camp().rayon_id : await choisirRayon(); if (!rayon) return;
   await withBusy('b-transfer', 'Transfert…', async () => { if (await transfererVersBudget(eng.id, rayon)) loadEng(); });
 }
 async function reopen() {
@@ -194,7 +215,7 @@ async function importXlsx(inp) {
       $('m-imp').classList.add('on'); return;
     }
     parsed = await parseRDC(f);
-    const nom = ME.isAdmin ? mags.find(m => String(m.id) === String($('s-mag').value))?.nom : ME.magasin?.nom;
+    const nom = ME.isGlobal ? mags.find(m => String(m.id) === String($('s-mag').value))?.nom : ME.magasin?.nom;
     pickBlock = matchBlock(parsed.blocks, nom);
     $('imp-info').innerHTML = pickBlock ? `Colonne « COLIS » trouvée pour <b>${esc(pickBlock.label)}</b>.` : `Magasin « ${esc(nom)} » non reconnu automatiquement : choisissez la colonne.`;
     $('imp-pick').innerHTML = `<select id="blk" style="width:100%">${parsed.blocks.map(b => `<option value="${b.col}" ${pickBlock?.col === b.col ? 'selected' : ''}>${esc(b.label)}</option>`).join('')}</select>`;
@@ -211,7 +232,7 @@ function applyImport() {
 }
 
 function exportXlsx() {
-  const c = camp(), nom = ME.isAdmin ? mags.find(m => String(m.id) === String($('s-mag').value))?.nom : ME.magasin?.nom;
+  const c = camp(), nom = ME.isGlobal ? mags.find(m => String(m.id) === String($('s-mag').value))?.nom : ME.magasin?.nom;
   const rows = [['GENCODE', 'CODE INTERNE', 'DESIGNATION', 'DEP', 'UB', 'ETAT', 'COLISAGE', 'PA HT (DH)', 'COLIS', 'QUANTITE', 'VAL ACHAT (DH)']];
   for (const a of arts) { const v = vals[a.id] || 0; rows.push([a.gencode, a.code_interne, a.designation, a.dep, a.ub, a.etat, a.colisage, a.pa_ht, v || '', v ? v * a.colisage : '', v && a.pa_ht ? +(v * a.colisage * a.pa_ht).toFixed(2) : '']); }
   const ws = XLSX.utils.aoa_to_sheet([[`Engagement ${c.code} — ${nom}`], [], ...rows]); ws['!cols'] = [14, 12, 48, 12, 24, 8, 9, 9, 8, 10, 12].map(w => ({ wch: w }));

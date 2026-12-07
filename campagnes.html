@@ -9,7 +9,7 @@
   <div class="card">
     <div class="row"><h2 class="grow" style="margin:0">Campagnes</h2>
       <button class="btn" onclick="openCamp()">+ Nouvelle campagne</button></div>
-    <div class="tablewrap"><table><thead><tr><th>Code</th><th>Libellé</th><th>Début</th><th>Fin</th><th>Statut</th>
+    <div class="tablewrap"><table><thead><tr><th>Code</th><th>Libellé</th><th>Rayon</th><th>Début</th><th>Fin</th><th>Statut</th>
       <th class="n">Articles</th><th class="n">Magasins engagés</th><th></th></tr></thead><tbody id="camp-body"></tbody></table></div>
     <p class="muted" style="margin-top:8px">Une campagne « ouverte » se verrouille automatiquement le lendemain de sa date de fin (contrôle côté serveur).</p>
   </div>
@@ -34,6 +34,7 @@
   <label class="f">Libellé</label><input id="c-lib" style="width:100%" placeholder="Campagne rentrée scolaire 2027">
   <div class="row"><div class="grow"><label class="f">Date début</label><input type="date" id="c-d1" style="width:100%"></div>
     <div class="grow"><label class="f">Date fin (incluse)</label><input type="date" id="c-d2" style="width:100%"></div></div>
+  <div class="rayc-ui"><label class="f">Rayon de la campagne * <span class="muted">(une maquette = un seul rayon)</span></label><select id="c-ray" style="width:100%"><option value="">— Choisir un rayon —</option></select></div>
   <label class="f">Statut</label><select id="c-st" style="width:100%"><option value="fermee">Fermée</option><option value="ouverte">Ouverte</option><option value="archivee">Archivée</option></select>
   <div class="row" style="margin-top:14px"><button class="btn" onclick="saveCamp()">Enregistrer</button><button class="btn ghost" onclick="closeM('m-camp')">Annuler</button></div></div></div>
 

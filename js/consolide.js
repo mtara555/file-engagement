@@ -32,6 +32,7 @@ function render() {
   const suivi = suiviAll.filter(s => regOk(s.magasin_id)), nbEng = suivi.filter(s => s.statut === 'engage').length, ls = lignes.filter(okL);
   $('kpis').innerHTML = `<div class="kpi"><b>${nbEng} / ${suivi.length}</b><span>Magasins engagés</span></div>
     <div class="kpi"><b>${suivi.length ? Math.round(100 * nbEng / suivi.length) : 0} %</b><span>Taux de saisie validée</span></div>
+    <div class="kpi"><b>${suivi.filter(s => s.statut === 'soumis').length}</b><span>À valider (soumis)</span></div>
     <div class="kpi"><b>${suivi.filter(s => s.statut === 'non_commence').length}</b><span>Non commencés</span></div>
     <div class="kpi"><b>${nf(ls.reduce((s, l) => s + l.colis, 0))}</b><span>Colis</span></div>
     <div class="kpi"><b>${nf(ls.reduce((s, l) => s + Number(l.valeur), 0))} DH</b><span>Valeur d'achat</span></div>`;
@@ -39,10 +40,10 @@ function render() {
   const fs = $('f-st').value;
   $('b-suivi').innerHTML = suivi.filter(s => (!fs || s.statut === fs) && matchAll(s.nom + ' ' + s.code, $('f-mag').value)).map(s => {
     const pct = s.nb_articles ? Math.round(100 * s.nb_saisis / s.nb_articles) : 0;
-    return `<tr><td><b>${esc(s.nom)}</b> <span class="muted">${esc(s.code)}</span></td><td><span class="badge b-${s.statut}">${s.statut.replace('_', ' ')}</span>${s.statut !== 'engage' && ferme && c.statut !== 'archivee' ? ' <span class="badge b-retard">en retard</span>' : ''}</td>
+    return `<tr><td><b>${esc(s.nom)}</b> <span class="muted">${esc(s.code)}</span></td><td>${statutBadge(s.statut)}${s.statut !== 'engage' && ferme && c.statut !== 'archivee' ? ' <span class="badge b-retard">en retard</span>' : ''}</td>
       <td class="n">${s.nb_saisis} / ${s.nb_articles}</td><td class="n">${nf(s.total_colis)}</td><td class="n">${nf(s.valeur, 2)}</td>
       <td><div class="bar"><i style="width:${pct}%"></i></div></td><td>${s.engage_le ? new Date(s.engage_le).toLocaleDateString('fr-FR') : '—'}</td>
-      <td>${ME.isAdmin && s.statut === 'engage' ? `<button class="btn sm red" onclick="reopen('${engs[s.magasin_id]}')">Rouvrir</button>` : ''}</td></tr>`;
+      <td class="nowrap">${actionsMagasin(s, c)}</td></tr>`;
   }).join('');
   const agg = {}; ls.forEach(l => { const a = agg[l.article_id] ||= { n: 0, colis: 0, qte: 0, val: 0 }; a.n++; a.colis += l.colis; a.qte += l.qte; a.val += Number(l.valeur); });
   const ub = $('f-ub').value;
@@ -55,7 +56,7 @@ function charts() {
   const sv = suiviAll.filter(s => regOk(s.magasin_id)), ls = lignes.filter(okL), pal = ['#0D1B4B', '#2E7D32', '#F9A825', '#C62828', '#1565C0', '#6A1B9A', '#00838F', '#EF6C00', '#558B2F', '#AD1457'];
   const n = s => sv.filter(x => x.statut === s).length;
   $('gr-empty').textContent = ls.length ? '' : 'Aucun engagement enregistré pour le moment (décochez « validés uniquement » pour inclure les brouillons).';
-  mk('c-st', { type: 'doughnut', data: { labels: ['Engagé', 'Brouillon', 'Non commencé'], datasets: [{ data: [n('engage'), n('brouillon'), n('non_commence')], backgroundColor: ['#2E7D32', '#F9A825', '#B0B7C3'] }] }, options: { plugins: { legend: { position: 'bottom' } } } });
+  mk('c-st', { type: 'doughnut', data: { labels: ['Validé', 'Soumis', 'Brouillon', 'Rejeté', 'Non commencé'], datasets: [{ data: [n('engage'), n('soumis'), n('brouillon'), n('rejete'), n('non_commence')], backgroundColor: ['#2E7D32', '#1565C0', '#F9A825', '#C62828', '#B0B7C3'] }] }, options: { plugins: { legend: { position: 'bottom' } } } });
   const vm = {}; ls.forEach(l => vm[l.magasin_id] = (vm[l.magasin_id] || 0) + Number(l.valeur));
   const nm = Object.fromEntries(sv.map(s => [s.magasin_id, s.nom])), tm = Object.entries(vm).sort((a, b) => b[1] - a[1]).slice(0, 15);
   mk('c-mag', { type: 'bar', data: { labels: tm.map(([id]) => nm[id] || id), datasets: [{ label: 'DH', data: tm.map(x => Math.round(x[1])), backgroundColor: '#0D1B4B' }] }, options: { indexAxis: 'y', plugins: { legend: { display: false } } } });
@@ -67,9 +68,20 @@ function charts() {
   const tr = Object.entries(vr).sort((a, b) => b[1] - a[1]);
   mk('c-ray', { type: 'doughnut', data: { labels: tr.map(x => x[0]), datasets: [{ data: tr.map(x => Math.round(x[1])), backgroundColor: tr.map((_, i) => pal[i % pal.length]) }] }, options: { plugins: { legend: { position: 'bottom' } } } });
 }
+/* Actions par magasin selon le rôle et le statut (canValidate / canReopen : campagne-common.js) */
+function actionsMagasin(s, c) {
+  const id = engs[s.magasin_id], e = id ? { statut: s.statut } : null, out = [];
+  if (!id) return '';
+  if (ME.isValidateur && s.statut !== 'non_commence') out.push(`<a class="btn sm ghost" href="engagement.html?camp=${encodeURIComponent(c.id)}&mag=${encodeURIComponent(s.magasin_id)}">Voir</a>`);
+  if (canValidate(e)) out.push(`<button class="btn sm green" onclick="approve('${id}')">Valider</button>`, `<button class="btn sm red" onclick="rejectE('${id}')">Rejeter</button>`);
+  if (canReopen(e)) out.push(`<button class="btn sm red" onclick="reopen('${id}')">Rouvrir</button>`);
+  return out.join(' ');
+}
 async function reopen(id) {
   if (await rouvrirEngagement(id)) load();
 }
+async function approve(id) { if (await validerEngagement(id, camps.find(x => x.id === $('s-camp').value))) load(); }
+async function rejectE(id) { if (await rejeterEngagement(id)) load(); }
 /* Export consolidé : feuille « Consolidé » au format du modèle (infos article + bloc COLIS par magasin), + suivi + totaux */
 function exportConso() {
   const c = camps.find(x => x.id === $('s-camp').value), ls = lignes.filter(okL), suivi = suiviAll.filter(s => regOk(s.magasin_id)), ray = $('f-ray').value;

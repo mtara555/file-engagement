@@ -61,7 +61,7 @@ function exportPdf() {
       const ag0 = {}; ls.forEach(l => ag0[l.article_id] = (ag0[l.article_id] || 0) + Number(l.valeur));
       const am0 = Object.fromEntries(arts.map(a => [a.id, a.designation])), ta0 = Object.entries(ag0).sort((a, b) => b[1] - a[1]).slice(0, 10);
       const imgs = [['Valeur d\'achat par région (DH)', bar(R.map(r => r.nom), R.map(r => r.val), '#0D1B4B')],
-        ['Statut des magasins', { type: 'doughnut', data: { labels: ['Engagé', 'Brouillon', 'Non commencé'], datasets: [{ data: [stN('engage'), stN('brouillon'), stN('non_commence')], backgroundColor: ['#2E7D32', '#F9A825', '#B0B7C3'] }] }, options: { plugins: { legend: { position: 'bottom' } } } }],
+        ['Statut des magasins', { type: 'doughnut', data: { labels: ['Validé', 'Soumis', 'Brouillon', 'Rejeté', 'Non commencé'], datasets: [{ data: [stN('engage'), stN('soumis'), stN('brouillon'), stN('rejete'), stN('non_commence')], backgroundColor: ['#2E7D32', '#1565C0', '#F9A825', '#C62828', '#B0B7C3'] }] }, options: { plugins: { legend: { position: 'bottom' } } } }],
         ['Top magasins par valeur (DH)', bar(tm.map(m => m.nom), tm.map(m => m.val), '#2E7D32')],
         ['Valeur par rayon (DH)', { type: 'doughnut', data: { labels: top.map(x => x[0]), datasets: [{ data: top.map(x => Math.round(x[1])), backgroundColor: top.map((_, i) => PAL[i % PAL.length]) }] }, options: { plugins: { legend: { position: 'bottom' } } } }],
         ['Colis par région', bar(R.map(r => r.nom), R.map(r => r.colis), '#1565C0')],

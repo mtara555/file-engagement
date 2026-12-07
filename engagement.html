@@ -28,7 +28,9 @@
     <div class="sumbar"><span>Articles saisis : <b id="t-nb">0</b></span><span>Colis : <b id="t-colis">0</b></span><span>Quantité : <b id="t-qte">0</b></span>
       <span>Valeur : <b id="t-val">0</b> DH</span><span id="dirty" class="dirty-flag hide" role="status"></span><span id="autosave" class="muted" style="font-size:12px" role="status"></span><span class="grow"></span>
       <button class="btn ghost" id="b-save" onclick="save()">💾 Enregistrer le brouillon</button>
-      <button class="btn green" id="b-valid" onclick="validate()">✔ Valider l'engagement</button>
+      <button class="btn green" id="b-valid" onclick="submitEng()">📨 Soumettre pour validation</button>
+      <button class="btn green hide" id="b-approve" onclick="approveEng()">✔ Valider</button>
+      <button class="btn red hide" id="b-reject" onclick="rejectEng()">✖ Rejeter</button>
       <button class="btn ghost hide" id="b-transfer" onclick="retryTransfer()">📤 Transférer au Budget</button>
       <button class="btn red hide" id="b-reopen" onclick="reopen()">Rouvrir</button></div>
   </div>

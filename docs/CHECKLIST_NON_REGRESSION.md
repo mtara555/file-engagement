@@ -7,7 +7,7 @@ Version testée : ______  Testeur : ______  Date : ______
 | # | Parcours | Résultat attendu | OK / KO | Remarque |
 |---|---|---|---|---|
 | 1 | Connexion + redirection par rôle | admin → accès complet ; magasin → « Mes engagements » ; global → Consolidé | | |
-| 2 | Saisie magasin → brouillon → validation → verrouillage | après validation, champs et boutons désactivés | | |
+| 2 | Saisie magasin → brouillon → **soumission** → verrouillage | après soumission (et après validation), champs et boutons de saisie désactivés | | |
 | 3 | Réouverture | seul l'admin voit « Rouvrir » ; **motif obligatoire (≥ 5 car.)** ; ligne `reouverture` avec le motif dans `campagne_journal` (colonne `motif`) | | |
 | 4 | Import Excel : modèle standard | quantités appliquées, erreurs de lignes listées, rien d'enregistré avant « Enregistrer » | | |
 | 5 | Import Excel : format RDC 2027 (fichier de référence) | colonne COLIS du magasin détectée / choisie, totaux identiques à la référence | | |
@@ -26,6 +26,21 @@ Version testée : ______  Testeur : ______  Date : ______
 | 14 | Fermer l'onglet / changer de campagne avec des modifications | avertissement du navigateur / confirmation | |
 | 15 | Couper le réseau puis enregistrer | message « Connexion impossible… », saisie conservée à l'écran | |
 | 16 | Double clic sur Enregistrer / Valider | une seule exécution, bouton « ⏳ … » pendant l'action | |
+
+## Contrôles propres à la Phase 3 (cycle de vie)
+| # | Contrôle | Résultat attendu | OK / KO |
+|---|---|---|---|
+| 17 | Magasin : « Soumettre pour validation » | badge « Soumis », saisie verrouillée, bandeau « en attente de validation » | |
+| 18 | Acheteur : ouvrir l'engagement soumis (Consolidé → Voir) | quantités en lecture seule ; boutons Valider / Rejeter visibles | |
+| 19 | Acheteur : Rejeter avec motif trop court (< 5 car.) | refus ; avec motif valable : statut « Rejeté » | |
+| 20 | Magasin : engagement rejeté | motif visible, saisie possible, resoumission possible | |
+| 21 | Acheteur : Valider (rayon choisi) | statut « Validé », transfert Budget (message du nombre d'engagements) — après `sql/20` | |
+| 22 | Directeur / contrôleur | redirigés vers le Consolidé, aucun bouton d'action | |
+| 23 | Magasin : tentative de validation directe via l'API | refusée par le serveur (après `sql/20`) | |
+| 24 | Pages Budgets (ancien) | bandeau « Module legacy » affiché, fonctionnement inchangé | |
+| 25 | Admin : Campagnes → Modifier | champ « Rayon de la campagne » obligatoire ; enregistrement refusé sans rayon | |
+| 26 | Acheteur : valider un engagement d'une campagne avec rayon | aucune fenêtre de choix de rayon ; l'engagement Budget créé porte le rayon de la campagne (après `sql/21`) | |
+| 27 | Campagne ancienne sans rayon | liste : badge « à définir » ; à la validation, le choix du rayon est demandé | |
 
 ## Sécurité (à vérifier à chaque livraison SQL)
 - `sql/90_audit_rls.sql` : RLS active sur toutes les tables `campagne_*`, triggers `trg_engagement_verrou` / `trg_ligne_verrou` présents et actifs.

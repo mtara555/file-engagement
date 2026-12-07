@@ -22,6 +22,7 @@ async function load() {
 
 const agg = rows => ({
   mags: rows.length, eng: rows.filter(r => r.statut === 'engage').length, brou: rows.filter(r => r.statut === 'brouillon').length,
+  sou: rows.filter(r => r.statut === 'soumis').length, rej: rows.filter(r => r.statut === 'rejete').length,
   colis: rows.reduce((t, r) => t + Number(r.total_colis || 0), 0), val: rows.reduce((t, r) => t + Number(r.valeur || 0), 0),
   arts: rows[0] ? Number(rows[0].nb_articles || 0) : 0
 });
@@ -39,10 +40,10 @@ function render() {
   }).join('') || '<tr><td colspan="7" class="muted">Aucune campagne.</td></tr>';
   if (!c) { $('kpis').innerHTML = ''; return; }
   const all = suivi.filter(r => r.campagne_id === id), st = $('f-st').value, rows = all.filter(r => !st || r.statut === st), a = agg(all);
-  $('kpis').innerHTML = [['Magasins engagés', `${a.eng} / ${a.mags}`], ['Taux d\'engagement', pct(a.eng, a.mags) + ' %'], ['Brouillons', a.brou],
-    ['Non commencés', a.mags - a.eng - a.brou], ['Articles de la campagne', nf(a.arts)], ['Colis', nf(a.colis)], ['Valeur (DH)', nf(a.val, 2)]]
+  $('kpis').innerHTML = [['Magasins engagés', `${a.eng} / ${a.mags}`], ['Taux d\'engagement', pct(a.eng, a.mags) + ' %'], ['À valider (soumis)', a.sou], ['Rejetés', a.rej], ['Brouillons', a.brou],
+    ['Non commencés', a.mags - a.eng - a.brou - a.sou - a.rej], ['Articles de la campagne', nf(a.arts)], ['Colis', nf(a.colis)], ['Valeur (DH)', nf(a.val, 2)]]
     .map(([l, v]) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('');
-  $('b-mags').innerHTML = rows.map(r => `<tr><td>${esc(r.nom)}</td><td><span class="badge b-${r.statut}">${r.statut === 'engage' ? 'Engagé' : r.statut === 'brouillon' ? 'Brouillon' : 'Non commencé'}</span></td>
+  $('b-mags').innerHTML = rows.map(r => `<tr><td>${esc(r.nom)}</td><td>${statutBadge(r.statut)}</td>
     <td class="n">${nf(r.nb_saisis)} / ${nf(r.nb_articles)}</td><td class="n">${nf(r.total_colis)}</td><td class="n">${nf(r.valeur, 2)}</td>
     <td>${r.updated_at ? new Date(r.updated_at).toLocaleString('fr-FR') : '—'}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Aucun magasin.</td></tr>';
   charts(all, a);
@@ -50,8 +51,8 @@ function render() {
 
 function charts(all, a) {
   Object.values(chs).forEach(x => x.destroy()); chs = {};
-  chs.st = new Chart($('c-st'), { type: 'doughnut', data: { labels: ['Engagé', 'Brouillon', 'Non commencé'],
-    datasets: [{ data: [a.eng, a.brou, a.mags - a.eng - a.brou], backgroundColor: ['#16A34A', '#D97706', '#CBD5E1'] }] } });
+  chs.st = new Chart($('c-st'), { type: 'doughnut', data: { labels: ['Validé', 'Soumis', 'Brouillon', 'Rejeté', 'Non commencé'],
+    datasets: [{ data: [a.eng, a.sou, a.brou, a.rej, a.mags - a.eng - a.brou - a.sou - a.rej], backgroundColor: ['#16A34A', '#1565C0', '#D97706', '#C62828', '#CBD5E1'] }] } });
   const top = [...all].sort((x, y) => y.valeur - x.valeur).filter(r => r.valeur > 0).slice(0, 10);
   chs.mag = new Chart($('c-mag'), { type: 'bar', data: { labels: top.map(r => r.nom), datasets: [{ label: 'Valeur DH', data: top.map(r => Number(r.valeur)), backgroundColor: '#0D1B4B' }] },
     options: { indexAxis: 'y', plugins: { legend: { display: false } } } });

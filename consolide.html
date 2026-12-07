@@ -16,7 +16,7 @@
     <button data-t="art" onclick="tab('art')">Totaux par article</button>
     <button data-t="graph" onclick="tab('graph')">Graphiques</button></div>
   <div class="card" id="p-suivi">
-    <div class="row"><select id="f-st" onchange="render()"><option value="">Tous statuts</option><option value="engage">Engagé</option><option value="brouillon">Brouillon</option><option value="non_commence">Non commencé</option></select>
+    <div class="row"><select id="f-st" onchange="render()"><option value="">Tous statuts</option><option value="soumis">Soumis (à valider)</option><option value="engage">Validé</option><option value="rejete">Rejeté</option><option value="brouillon">Brouillon</option><option value="non_commence">Non commencé</option></select>
       <input id="f-mag" class="grow" placeholder="Filtrer magasin…" oninput="render()"></div>
     <div class="tablewrap"><table><thead><tr><th>Magasin</th><th>Statut</th><th class="n">Articles saisis</th><th class="n">Colis</th><th class="n">Valeur DH</th><th>Avancement</th><th>Validé le</th><th></th></tr></thead><tbody id="b-suivi"></tbody></table></div></div>
   <div class="card hide" id="p-art">

@@ -1,3 +1,4 @@
+let rayOk = false;   // colonne campagnes.rayon_id disponible (sql/21_rayon_campagne.sql)
 let camps = [], cur = null, arts = [], editCamp = null, editArt = null, pending = null;
 const closeM = id => $(id).classList.remove('on');
 
@@ -13,32 +14,42 @@ async function loadCamps() {
     db.from('campagne_articles').select('campagne_id', { count: 'exact' }).limit(1),
     db.from('campagne_engagements').select('campagne_id,statut').limit(5000)]);
   camps = c || [];
+  await loadRay(); rayOk = !(await db.from('campagnes').select('rayon_id').limit(1)).error;
+  document.querySelectorAll('.rayc-ui').forEach(el => el.classList.toggle('hide', !rayOk));
   const nbArt = {};
   for (const x of camps) { const { count } = await db.from('campagne_articles').select('id', { count: 'exact', head: true }).eq('campagne_id', x.id); nbArt[x.id] = count || 0; }
   const nbEng = {}; (e || []).forEach(x => { if (x.statut === 'engage') nbEng[x.campagne_id] = (nbEng[x.campagne_id] || 0) + 1; });
   $('camp-body').innerHTML = camps.map(x => `<tr>
-    <td><b>${esc(x.code)}</b></td><td>${esc(x.libelle)}</td><td>${x.date_debut || '—'}</td><td>${x.date_fin || '—'}</td>
+    <td><b>${esc(x.code)}</b></td><td>${esc(x.libelle)}</td><td>${x.rayon_id != null ? esc(rayNom(x.rayon_id)) : (rayOk ? '<span class="badge b-retard">à définir</span>' : '—')}</td><td>${x.date_debut || '—'}</td><td>${x.date_fin || '—'}</td>
     <td><span class="badge b-${x.statut}">${x.statut}</span>${x.statut === 'ouverte' && !campagneOuverte(x) ? ' <span class="badge b-retard">hors période</span>' : ''}</td>
     <td class="n">${nbArt[x.id]}</td><td class="n">${nbEng[x.id] || 0}</td>
     <td style="white-space:nowrap"><button class="btn sm" onclick="selCamp('${x.id}')">Articles</button>
       <button class="btn sm ghost" onclick="openCamp('${x.id}')">Modifier</button>
       ${x.statut !== 'ouverte' ? `<button class="btn sm green" onclick="setStatut('${x.id}','ouverte')">Ouvrir</button>` : `<button class="btn sm red" onclick="setStatut('${x.id}','fermee')">Fermer</button>`}
       ${x.statut !== 'archivee' ? `<button class="btn sm ghost" onclick="setStatut('${x.id}','archivee')">Archiver</button>` : ''}
-      <button class="btn sm ghost" onclick="delCamp('${x.id}')">🗑</button></td></tr>`).join('') || '<tr><td colspan="8" class="muted">Aucune campagne. Créez-en une, puis importez le modèle Excel.</td></tr>';
+      <button class="btn sm ghost" onclick="delCamp('${x.id}')">🗑</button></td></tr>`).join('') || '<tr><td colspan="9" class="muted">Aucune campagne. Créez-en une, puis importez le modèle Excel.</td></tr>';
   if (cur && camps.find(x => x.id === cur.id)) cur = camps.find(x => x.id === cur.id);
 }
-function openCamp(id) {
+async function openCamp(id) {
+  await loadRay();
   editCamp = id ? camps.find(x => x.id === id) : null;
   $('c-code').value = editCamp?.code || ''; $('c-lib').value = editCamp?.libelle || '';
   $('c-d1').value = editCamp?.date_debut || ''; $('c-d2').value = editCamp?.date_fin || ''; $('c-st').value = editCamp?.statut || 'fermee';
+  $('c-ray').innerHTML = '<option value="">— Choisir un rayon —</option>' + rayList.filter(r => r.actif !== false || String(r.id) === String(editCamp?.rayon_id)).map(r => `<option value="${esc(String(r.id))}">${esc(r.libelle)}</option>`).join('');
+  $('c-ray').value = editCamp?.rayon_id != null ? String(editCamp.rayon_id) : '';
   $('m-camp').classList.add('on');
 }
 async function saveCamp() {
   const row = { code: $('c-code').value.trim(), libelle: $('c-lib').value.trim(), date_debut: $('c-d1').value || null, date_fin: $('c-d2').value || null, statut: $('c-st').value };
   if (!row.code || !row.libelle) return toast('Code et libellé obligatoires', 'err');
   if (row.date_debut && row.date_fin && row.date_fin < row.date_debut) return toast('La date de fin précède le début', 'err');
+  if (rayOk) { row.rayon_id = $('c-ray').value || null; if (!row.rayon_id) return toast('Choisissez le rayon de la campagne (une maquette = un seul rayon)', 'err'); }
   const { error } = editCamp ? await db.from('campagnes').update(row).eq('id', editCamp.id) : await db.from('campagnes').insert(row);
   if (error) return toast(humanError(error, 'campagnes'), 'err');
+  if (rayOk && editCamp && row.rayon_id) {   // les articles sans rayon prennent celui de la campagne (les autres ne sont pas touchés)
+    const { error: e2 } = await db.from('campagne_articles').update({ rayon_id: row.rayon_id }).eq('campagne_id', editCamp.id).is('rayon_id', null);
+    if (e2) toast('Campagne enregistrée, mais les articles sans rayon n\'ont pas été mis à jour : ' + humanError(e2, 'articles'), 'err');
+  }
   closeM('m-camp'); toast('Campagne enregistrée', 'ok'); loadCamps();
 }
 async function setStatut(id, statut) {
@@ -102,6 +113,7 @@ async function toggleArt(id, v) {
   if (error) return toast(humanError(error, 'campagnes'), 'err'); arts.find(a => a.id === id).actif = v; renderArts();
 }
 let rayList = null;
+const rayNom = id => ((rayList || []).find(r => String(r.id) === String(id)) || {}).libelle || '?';
 async function loadRay() { if (rayList) return; const { data } = await db.from('rayons').select('id,libelle,actif').order('libelle'); rayList = data || []; }
 async function openArt(id) {
   if (!cur) return toast('Choisissez une campagne', 'err');
@@ -109,7 +121,7 @@ async function openArt(id) {
   editArt = id ? arts.find(a => a.id === id) : null; const a = editArt || {};
   $('a-g').value = a.gencode || ''; $('a-ci').value = a.code_interne || ''; $('a-des').value = a.designation || '';
   $('a-dep').value = a.dep || ''; $('a-ub').value = a.ub || ''; $('a-etat').value = a.etat || ''; $('a-cond').value = a.colisage || 1; $('a-pa').value = a.pa_ht ?? '';
-  $('a-ray').innerHTML = '<option value="">—</option>' + rayList.filter(r => r.actif !== false || String(r.id) === String(a.rayon_id)).map(r => `<option value="${r.id}">${esc(r.libelle)}</option>`).join(''); $('a-ray').value = a.rayon_id || '';
+  $('a-ray').innerHTML = '<option value="">—</option>' + rayList.filter(r => r.actif !== false || String(r.id) === String(a.rayon_id)).map(r => `<option value="${r.id}">${esc(r.libelle)}</option>`).join(''); $('a-ray').value = a.rayon_id || (!editArt && cur?.rayon_id) || '';
   await loadFou(); $('a-fou').value = a.fournisseur_id != null ? String(a.fournisseur_id) : '';
   imgFile = null; rmFlag = false; $('a-img').value = ''; showPrev(a.image_url);
   $('m-art').classList.add('on');
@@ -154,7 +166,7 @@ async function confirmImport() {
   $('imp-go').disabled = true;
   try {
     await loadFou();
-    const rows = pending.articles.map(({ fou_nom, ...a }) => ({ ...a, campagne_id: cur.id }));
+    const rows = pending.articles.map(({ fou_nom, ...a }) => ({ ...a, campagne_id: cur.id, ...(cur.rayon_id != null ? { rayon_id: cur.rayon_id } : {}) }));   // une maquette = un seul rayon : celui de la campagne
     for (let i = 0; i < rows.length; i += 200) {
       const { error } = await db.from('campagne_articles').upsert(rows.slice(i, i + 200), { onConflict: 'campagne_id,cle' });
       if (error) throw error;

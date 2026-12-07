@@ -22,3 +22,18 @@ test('rapport PDF : message clair s\'il n\'y a aucun engagement validé', async 
   await setup(page, { role: 'admin', data: { campagne_engagements: [], campagne_lignes: [] } }); await page.goto('/consolide.html');
   await page.click('#b-pdf'); await expect(page.locator('#toast')).toContainText('Aucun engagement validé');
 });
+
+test('consolidé : l\'acheteur voit « Valider / Rejeter » sur un engagement soumis, filtre par statut (Phase 3)', async ({ page }) => {
+  await setup(page, { role: 'acheteur', data: { campagne_engagements: [{ id: 'e4', campagne_id: 'c1', magasin_id: 'm4', statut: 'soumis', soumis_le: new Date().toISOString() }], campagne_lignes: [{ engagement_id: 'e4', article_id: 'a0', colis: 2 }] } });
+  await page.goto('/consolide.html'); await expect(page.locator('#b-suivi tr').first()).toBeVisible();
+  await page.selectOption('#f-st', 'soumis'); await expect(page.locator('#b-suivi tr')).toHaveCount(1);
+  await expect(page.locator('#b-suivi')).toContainText('Soumis');
+  await expect(page.locator('#b-suivi button', { hasText: 'Valider' })).toBeVisible(); await expect(page.locator('#b-suivi button', { hasText: 'Rejeter' })).toBeVisible();
+  await expect(page.locator('#b-suivi button', { hasText: 'Rouvrir' })).toHaveCount(0);
+});
+
+test('consolidé : l\'admin peut rouvrir un engagement soumis ou validé', async ({ page }) => {
+  await setup(page, { role: 'admin', data: { campagne_engagements: [{ id: 'e4', campagne_id: 'c1', magasin_id: 'm4', statut: 'soumis' }, { id: 'e1', campagne_id: 'c1', magasin_id: 'm1', statut: 'engage', engage_le: new Date().toISOString() }], campagne_lignes: [] } });
+  await page.goto('/consolide.html'); await expect(page.locator('#b-suivi tr').first()).toBeVisible();
+  await expect(page.locator('#b-suivi button', { hasText: 'Rouvrir' })).toHaveCount(2);
+});

@@ -2,6 +2,25 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage sémantique.
 
+## [2.14.0] — 2026-12-06
+### Règle métier : une maquette d'engagement = un seul rayon → le rayon est porté par la campagne
+- **Campagnes & articles** : nouveau champ **Rayon de la campagne** (obligatoire, colonne « Rayon » dans la liste). À l'enregistrement, les articles de la campagne **sans rayon** prennent celui de la campagne (les autres ne sont pas modifiés) ; l'import de la maquette Excel et les nouveaux articles reprennent le rayon de la campagne.
+- **Validation** : le rayon n'est plus demandé à l'acheteur, il vient de la campagne et est transmis au Budget. Les **anciennes campagnes sans rayon** gardent le choix du rayon à la validation (repli).
+- Écran Engagement : le rayon est affiché dans la liste des campagnes.
+- **`sql/21_rayon_campagne.sql`** (sauvegarde avant ; à exécuter **après** le déploiement de cette version) : colonne `campagnes.rayon_id`, reprise automatique quand tous les articles actifs d'une campagne ont le même rayon, `transferer_engagement_budget` utilise le rayon de la campagne (le paramètre n'est plus qu'un repli ; appels à 2 arguments toujours acceptés). Sans ce script, l'application fonctionne comme en 2.13.0 (champ rayon masqué).
+- Tests : 32 tests automatisés (nouveaux : rayon de la campagne sans redemande, repli campagne sans rayon, rayon obligatoire côté administration). Cache `file-engagement-v19`.
+
+## [2.13.0] — 2026-12-06
+### Audit du 06/12/2026 — Phase 3 (frontend : soumission, validation, rejet)
+- **Circuit complet** : le magasin **soumet** son engagement (« 📨 Soumettre pour validation ») ; un **validateur** (acheteur / admin) le **valide** (choix du rayon puis transfert au Budget) ou le **rejette avec motif obligatoire** (≥ 5 car.) ; le magasin voit le motif, corrige et resoumet ; réouverture réservée à l'admin (motif obligatoire).
+- `campagne-common.js` : statuts et badges centralisés (`STATUTS`, `statutBadge`), helpers `canSubmit` / `canValidate` / `canReopen`, `validerEngagement`, `rejeterEngagement`, `rouvrirEngagement` ; liste des rôles validateurs (`VALIDATEUR_ROLES`, alignée sur `est_validateur()`).
+- `engagement.html` / `js/engagement.js` : badge de statut, boutons Soumettre / Valider / Rejeter, bandeaux (soumis, rejeté + motif, rouvert + motif), saisie verrouillée dès « soumis » ou « validé » (sauf admin), accès par lien `?camp=…&mag=…`.
+- `consolide.html`, `dashboard-campagnes.html` : filtre par statut (soumis, rejeté…), KPI « À valider », graphiques à 5 statuts, actions Valider / Rejeter / Rouvrir par magasin selon le rôle. Directeur et contrôleur : lecture seule.
+- Pages Budgets (`dashboard.html`, `saisie.html`, `validation.html`) : bandeau « Module legacy — utiliser de préférence le module Campagnes » (aucune autre modification).
+- Service worker : cache `file-engagement-v18`.
+- **`sql/20_fermeture_validation_directe.sql`** (à exécuter **après** le déploiement de cette version, **sauvegarde avant**) : le magasin ne peut plus passer brouillon → validé directement ; le transfert Budget (`transferer_engagement_budget`, seul le contrôle d'accès change par rapport à `sql/17`) devient réservé aux validateurs.
+- Tests : 30 tests automatisés (nouveaux : soumission, rejet motivé, validation par l'acheteur, lecture seule directeur / contrôleur) ; fixture `soumis()` rendue indépendante de l'ordre d'exécution.
+
 ## [2.12.0] — 2026-12-06
 ### Audit du 06/12/2026 — Phase 2 (politiques RLS)
 - Nouveau script `sql/19_rls_cycle_vie.sql` (**sauvegarde avant exécution**, relançable, après `18_cycle_vie.sql`) : politiques des tables `campagne_*` recréées de façon explicite.

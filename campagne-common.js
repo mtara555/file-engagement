@@ -1,6 +1,9 @@
 /* Outils partagés — module Campagnes (nécessite supabase-js, config.js, xlsx) */
 const db = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON);
 const GLOBAL_ROLES = ['admin', 'controleur', 'directeur', 'acheteur'];
+/* Rôles pouvant valider / rejeter un engagement soumis — DOIT rester identique à la fonction SQL est_validateur() (sql/18).
+   Pour autoriser le directeur : l'ajouter ici ET dans est_validateur(). */
+const VALIDATEUR_ROLES = ['admin', 'acheteur'];
 let ME = null; // profil courant
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -46,20 +49,54 @@ async function withBusy(btn, label, fn) {
     finally { delete el.dataset.busy; el.classList.remove('busy'); el.textContent = old; }
 }
 
-/* T2.5 — réouverture d'un engagement : motif obligatoire, journalisé côté serveur (sql/13_reouverture_motif.sql) */
+/* ===== Cycle de vie des engagements (sql/18, 19) : brouillon → soumis → engage (validé) | rejete ===== */
+const STATUTS = { non_commence: 'Non commencé', brouillon: 'Brouillon', soumis: 'Soumis', engage: 'Validé', rejete: 'Rejeté' };
+const statutLabel = s => STATUTS[s] || String(s ?? '').replace('_', ' ');
+const statutBadge = (s, extra = '') => `<span class="badge b-${esc(s)}">${esc(statutLabel(s))}${extra}</span>`;
+const EDITABLE = ['brouillon', 'rejete'];           // états où le magasin peut saisir
+/* Qui peut faire quoi (l'interface reflète les droits ; le serveur — RLS + triggers — reste l'autorité) */
+const canSubmit   = (e, c) => (ME.isAdmin || (!ME.isGlobal && campagneOuverte(c))) && (!e || EDITABLE.includes(e.statut));
+const canValidate = e => !!e && ME.isValidateur && e.statut === 'soumis';
+const canReopen   = e => !!e && ME.isAdmin && ['engage', 'soumis'].includes(e.statut);
+
+/* Motif obligatoire (5 caractères minimum), renvoie le texte ou null */
+function askMotif(titre) {
+    const m = prompt(titre + ' (obligatoire, 5 caractères minimum) :');
+    if (m === null) return null;
+    const motif = m.trim();
+    if (motif.length < 5) { toast('Motif obligatoire (5 caractères minimum)', 'err'); return null; }
+    return motif;
+}
+
+/* T2.5 — réouverture d'un engagement : motif obligatoire, journalisé côté serveur (sql/13 + sql/18) */
 async function rouvrirEngagement(id) {
     if (!ME?.isAdmin) { toast('Réservé à l\'administrateur', 'err'); return false; }
-    const m = prompt('Motif de la réouverture (obligatoire, 5 caractères minimum) :');
-    if (m === null) return false;
-    const motif = m.trim();
-    if (motif.length < 5) { toast('Motif obligatoire (5 caractères minimum)', 'err'); return false; }
-    let { error } = await db.rpc('rouvrir_engagement', { p_id: id, p_motif: motif });
-    if (error && (error.code === 'PGRST202' || /could not find the function/i.test(error.message || ''))) {
-        if (!confirm('Le script sql/13_reouverture_motif.sql n\'est pas installé : le motif ne sera pas enregistré dans le journal.\nRouvrir quand même ?')) return false;
-        ({ error } = await db.from('campagne_engagements').update({ statut: 'brouillon' }).eq('id', id));
-    }
+    const motif = askMotif('Motif de la réouverture'); if (!motif) return false;
+    const { error } = await db.rpc('rouvrir_engagement', { p_id: id, p_motif: motif });
     if (error) { toast(humanError(error, 'réouverture'), 'err'); return false; }
     toast('Engagement rouvert', 'ok'); return true;
+}
+
+/* Rejet par un validateur : motif obligatoire, enregistré avec l'engagement et dans le journal */
+async function rejeterEngagement(id) {
+    if (!ME?.isValidateur) { toast('Réservé aux validateurs', 'err'); return false; }
+    const motif = askMotif('Motif du rejet'); if (!motif) return false;
+    const { error } = await db.from('campagne_engagements').update({ statut: 'rejete', motif_rejet: motif }).eq('id', id).eq('statut', 'soumis');
+    if (error) { toast(humanError(error, 'rejet'), 'err'); return false; }
+    toast('Engagement rejeté : le magasin peut le corriger et le soumettre à nouveau', 'ok'); return true;
+}
+
+/* Validation par un validateur : statut « engage », puis transfert vers le Budget.
+   Le rayon est celui de la campagne (une maquette = un seul rayon) ; il n'est demandé qu'aux anciennes campagnes sans rayon. */
+async function validerEngagement(id, camp) {
+    if (!ME?.isValidateur) { toast('Réservé aux validateurs', 'err'); return false; }
+    if (!confirm('Valider cet engagement ?\nIl sera verrouillé puis transmis au module Budgets (soumis pour validation).')) return false;
+    const rayon = camp?.rayon_id != null ? camp.rayon_id : await choisirRayon(); if (!rayon) return false;
+    const { error } = await db.from('campagne_engagements').update({ statut: 'engage' }).eq('id', id).eq('statut', 'soumis');
+    if (error) { toast(humanError(error, 'validation'), 'err'); return false; }
+    toast('Engagement validé', 'ok');
+    await transfererVersBudget(id, rayon);
+    return true;
 }
 
 /* T2.3 — retour d'état réseau */
@@ -95,6 +132,7 @@ async function requireAuth(activePage) {
     ME = p; ME.email = session.user.email;
     ME.isAdmin = p.role === 'admin';
     ME.isGlobal = GLOBAL_ROLES.includes(p.role);
+    ME.isValidateur = VALIDATEUR_ROLES.includes(p.role);
     renderTopbar(activePage);
     if (p.doit_changer_mdp) forcePasswordChange();
     return ME;
@@ -103,6 +141,7 @@ async function requireAuth(activePage) {
 function renderTopbar(active) {
     const links = [];
     if (!ME.isGlobal || ME.isAdmin) links.push(['engagement.html', 'Mes engagements']);
+    else if (ME.isValidateur) links.push(['engagement.html', 'Validation des engagements']);
     if (ME.isAdmin) links.push(['campagnes.html', 'Campagnes & articles']);
     if (ME.isAdmin) links.push(['images.html', 'Images en lot'], ['referentiels.html', 'Régions & rayons']);
     if (ME.isGlobal) links.push(['consolide.html', 'Consolidé & exports']);
@@ -241,7 +280,7 @@ async function choisirRayon() {
 }
 
 async function transfererVersBudget(engId, rayonId) {
-    const { data, error } = await db.rpc('transferer_engagement_budget', { p_engagement_id: engId, p_rayon_id: String(rayonId) });
+    const { data, error } = await db.rpc('transferer_engagement_budget', { p_engagement_id: engId, p_rayon_id: rayonId == null ? null : String(rayonId) });
     if (error) {
         if (error.code === 'PGRST202' || /could not find the function/i.test(error.message || ''))
             toast('Transfert Budget indisponible : script sql/14_transfert_budget.sql non installé. L\'engagement reste validé dans la campagne.', 'err');

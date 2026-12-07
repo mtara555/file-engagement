@@ -14,7 +14,7 @@ PWA statique (GitHub Pages) + Supabase. Montants en **DH**.
 
 ## Installation
 1. Renseigner `config.js` (URL Supabase + clé publiable `sb_publishable_…`). Ne jamais mettre `service_role`.
-2. Exécuter dans Supabase (SQL Editor), dans l'ordre : `sql/10_campagnes.sql`, `sql/11_images_articles.sql`, `sql/12_regions_rayons.sql`, `sql/13_reouverture_motif.sql`, `sql/14_transfert_budget.sql`, `sql/15_propager_images.sql`, `sql/16_validations_rls.sql` (module Budgets), `sql/17_fournisseurs_articles.sql`, `sql/18_cycle_vie.sql` (statuts soumis / rejeté, motifs), `sql/19_rls_cycle_vie.sql` (politiques RLS). Audit en lecture seule : `sql/90_audit_rls.sql`.
+2. Exécuter dans Supabase (SQL Editor), dans l'ordre : `sql/10_campagnes.sql`, `sql/11_images_articles.sql`, `sql/12_regions_rayons.sql`, `sql/13_reouverture_motif.sql`, `sql/14_transfert_budget.sql`, `sql/15_propager_images.sql`, `sql/16_validations_rls.sql` (module Budgets), `sql/17_fournisseurs_articles.sql`, `sql/18_cycle_vie.sql` (statuts soumis / rejeté, motifs), `sql/19_rls_cycle_vie.sql` (politiques RLS), puis **après déploiement du frontend v2.13.0** : `sql/20_fermeture_validation_directe.sql` (plus de validation directe par le magasin ; transfert Budget réservé aux validateurs), puis `sql/21_rayon_campagne.sql` (rayon porté par la campagne : une maquette = un seul rayon). Audit en lecture seule : `sql/90_audit_rls.sql`.
 3. Compte magasin : Authentication > Users > Add user, puis rôle `consultation` + magasin (écran Utilisateurs du tableau de bord) ou `select public.lier_compte_magasin('email', 'CODE_MAGASIN');`.
 4. GitHub Pages : Settings > Pages > Deploy from a branch (`main`, `/ (root)`). Pas de workflow, pas de secrets.
 

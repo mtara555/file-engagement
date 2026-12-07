@@ -9,7 +9,7 @@ function makeData(over = {}) {
     { id: 'm2', code: 'TNG09', nom: 'Marjane Tanger 09', region_id: 1, actif: true },
     { id: 'm3', code: 'CAS01', nom: 'Marjane Casa 01', region_id: 2, actif: true },
     { id: 'm4', code: 'CAS02', nom: 'Marjane Casa 02', region_id: 2, actif: true }];
-  const campagne = { id: 'c1', code: 'RDC2027', libelle: 'Campagne ESC 2027', statut: 'ouverte', date_debut: plus(-30), date_fin: plus(30), created_at: '2026-11-01T00:00:00Z' };
+  const campagne = { id: 'c1', code: 'RDC2027', libelle: 'Campagne ESC 2027', statut: 'ouverte', rayon_id: 1, date_debut: plus(-30), date_fin: plus(30), created_at: '2026-11-01T00:00:00Z' };
   const arts = [0, 1, 2, 3, 4, 5].map(i => ({ id: 'a' + i, campagne_id: 'c1', cle: '36652578' + i, gencode: '36652578' + i, code_interne: 'CI' + i,
     designation: ['STYLO BILLE BLEU', 'STYLO BILLE NOIR', 'SET TRACAGE 4 PCS', 'CAHIER A4 96P', 'TROUSSE ECOLE', 'COLLE BATON'][i], ub: i < 3 ? 'TOTAL STYLO' : 'TOTAL PAPIER',
     colisage: 12 * (1 + i % 2), pa_ht: 5 + i, actif: true, ordre: i, rayon_id: 1, image_url: i === 0 ? 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' : null, fournisseur_id: i < 2 ? 'f1' : null }));
@@ -23,7 +23,9 @@ function makeData(over = {}) {
     profiles: [], campagne_budget_liens: [], campagne_journal: [], rpc: {} };
   d.profiles = [{ id: 'u-admin', role: 'admin', nom: 'ADMIN', prenom: 'Test', magasin_id: null, magasin: null },
     { id: 'u-mag', role: 'magasin', nom: 'TARABET', prenom: 'Mohamed', magasin_id: 'm2', magasin: { id: 'm2', nom: 'Marjane Tanger 09', code: 'TNG09' } },
-    { id: 'u-dir', role: 'directeur', nom: 'DIR', prenom: 'Test', magasin_id: null, magasin: null }];
+    { id: 'u-dir', role: 'directeur', nom: 'DIR', prenom: 'Test', magasin_id: null, magasin: null },
+    { id: 'u-ach', role: 'acheteur', nom: 'ACH', prenom: 'Test', magasin_id: null, magasin: null },
+    { id: 'u-ctl', role: 'controleur', nom: 'CTL', prenom: 'Test', magasin_id: null, magasin: null }];
   Object.assign(d, over); derive(d); return d;
 }
 /* vues calculées à partir des tables */

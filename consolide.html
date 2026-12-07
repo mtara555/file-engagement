@@ -9,6 +9,7 @@
   <div class="row"><select id="s-camp" onchange="load()"></select>
     <select id="f-reg" onchange="render()"><option value="">Toutes régions</option></select>
     <select id="f-ray" onchange="render()"><option value="">Tous rayons</option></select>
+    <select id="f-univ" class="hide" onchange="render()"><option value="">Tous les univers</option></select>
     <label><input type="checkbox" id="only-eng" onchange="render()"> Engagements validés uniquement</label>
     <span class="grow"></span><button class="btn ghost" id="b-pdf" onclick="exportPdf()" title="Engagements validés : par magasin, par région, total enseigne, graphiques">📄 Rapport PDF</button> <button class="btn" onclick="exportConso()">⬇ Export consolidé Excel</button></div>
   <div class="kpis" id="kpis"></div>
@@ -21,10 +22,10 @@
     <div class="tablewrap"><table><thead><tr><th>Magasin</th><th>Statut</th><th class="n">Articles saisis</th><th class="n">Colis</th><th class="n">Valeur DH</th><th>Avancement</th><th>Validé le</th><th></th></tr></thead><tbody id="b-suivi"></tbody></table></div></div>
   <div class="card hide" id="p-art">
     <div class="row"><input id="q" class="grow" placeholder="Rechercher article…" oninput="render()"><select id="f-ub" onchange="render()"><option value="">Toutes UB</option></select></div>
-    <div class="tablewrap"><table><thead><tr><th>EAN</th><th>Désignation</th><th>UB</th><th class="n">Magasins</th><th class="n">Colis</th><th class="n">Quantité</th><th class="n">Valeur DH</th></tr></thead><tbody id="b-art"></tbody></table></div></div>
+    <div class="tablewrap"><table><thead><tr><th>EAN</th><th>Désignation</th><th class="univ-col hide">Univers</th><th>UB</th><th class="n">Magasins</th><th class="n">Colis</th><th class="n">Quantité</th><th class="n">Valeur DH</th></tr></thead><tbody id="b-art"></tbody></table></div></div>
   <div class="card hide" id="p-graph">
     <div class="gr"><div><h4>Statut des magasins</h4><canvas id="c-st"></canvas></div><div><h4>Valeur d'achat par magasin (DH)</h4><canvas id="c-mag"></canvas></div>
-      <div><h4>Top 10 articles (valeur, DH)</h4><canvas id="c-art"></canvas></div><div><h4>Valeur par rayon (DH)</h4><canvas id="c-ray"></canvas></div></div>
+      <div><h4>Top 10 articles (valeur, DH)</h4><canvas id="c-art"></canvas></div><div><h4>Valeur par univers (DH)</h4><canvas id="c-univ"></canvas></div></div>
     <p class="muted" id="gr-empty"></p></div>
 </div>
 <style>.gr{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:22px}.gr h4{margin:0 0 8px}.gr canvas{max-height:340px}</style>

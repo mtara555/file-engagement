@@ -21,10 +21,15 @@ async function load() {
   $('f-reg').innerHTML = '<option value="">Toutes régions</option>' + (rg || []).map(r => `<option value="${r.id}">${esc(r.nom)}</option>`).join('');
   $('f-ray').innerHTML = '<option value="">Tous rayons</option>' + (ry || []).map(r => `<option value="${r.id}">${esc(r.libelle)}</option>`).join('');
   $('f-reg').value = keep[0]; $('f-ray').value = keep[1];
+  const univs = [...new Set(arts.map(a => a.univers).filter(Boolean))].sort(), keepU = $('f-univ').value;   // univers (sql/22)
+  $('f-univ').innerHTML = '<option value="">Tous les univers</option>' + univs.map(u => `<option value="${esc(u)}">${esc(u)}</option>`).join('') + (univs.length && arts.some(a => !a.univers) ? '<option value="__none">Sans univers</option>' : '');
+  $('f-univ').value = [...$('f-univ').options].some(o => o.value === keepU) ? keepU : '';
+  $('f-univ').classList.toggle('hide', !univs.length); document.querySelectorAll('.univ-col').forEach(el => el.classList.toggle('hide', !univs.length));
   const ubs = [...new Set(arts.map(a => a.ub).filter(Boolean))].sort();
   $('f-ub').innerHTML = '<option value="">Toutes UB</option>' + ubs.map(u => `<option>${esc(u)}</option>`).join('');
   render();
 }
+const univOkA = (a, un) => !un || (un === '__none' ? !a.univers : a.univers === un);
 const regOk = id => !$('f-reg').value || String(magReg[id]) === $('f-reg').value;
 const okL = l => (!$('only-eng').checked || l.statut_eng === 'engage') && regOk(l.magasin_id);
 function render() {
@@ -47,9 +52,9 @@ function render() {
   }).join('');
   const agg = {}; ls.forEach(l => { const a = agg[l.article_id] ||= { n: 0, colis: 0, qte: 0, val: 0 }; a.n++; a.colis += l.colis; a.qte += l.qte; a.val += Number(l.valeur); });
   const ub = $('f-ub').value;
-  const ray = $('f-ray').value, rows = arts.filter(a => agg[a.id] && (!ub || a.ub === ub) && (!ray || String(a.rayon_id) === ray) && matchAll([a.gencode, a.code_interne, a.designation, a.ub].join(' '), $('q').value));
-  $('b-art').innerHTML = rows.slice(0, 500).map(a => { const g = agg[a.id]; return `<tr><td>${esc(a.gencode || a.code_interne)}</td><td>${esc(a.designation)}</td><td>${esc(a.ub)}</td><td class="n">${g.n}</td><td class="n">${nf(g.colis)}</td><td class="n">${nf(g.qte)}</td><td class="n">${nf(g.val, 2)}</td></tr>`; }).join('')
-    + (rows.length > 500 ? '<tr><td colspan="7" class="muted">500 premières lignes — filtrez ou exportez.</td></tr>' : '');
+  const ray = $('f-ray').value, un = $('f-univ').value, rows = arts.filter(a => agg[a.id] && (!ub || a.ub === ub) && (!ray || String(a.rayon_id) === ray) && univOkA(a, un) && matchAll([a.gencode, a.code_interne, a.designation, a.ub].join(' '), $('q').value));
+  $('b-art').innerHTML = rows.slice(0, 500).map(a => { const g = agg[a.id]; return `<tr><td>${esc(a.gencode || a.code_interne)}</td><td>${esc(a.designation)}</td><td class="univ-col ${$('f-univ').classList.contains('hide') ? 'hide' : ''}">${esc(a.univers)}</td><td>${esc(a.ub)}</td><td class="n">${g.n}</td><td class="n">${nf(g.colis)}</td><td class="n">${nf(g.qte)}</td><td class="n">${nf(g.val, 2)}</td></tr>`; }).join('')
+    + (rows.length > 500 ? '<tr><td colspan="8" class="muted">500 premières lignes — filtrez ou exportez.</td></tr>' : '');
 }
 function mk(id, cfg) { chs[id]?.destroy(); chs[id] = new Chart($(id), cfg); }
 function charts() {
@@ -63,10 +68,10 @@ function charts() {
   const va = {}; ls.forEach(l => va[l.article_id] = (va[l.article_id] || 0) + Number(l.valeur));
   const an = Object.fromEntries(arts.map(a => [a.id, a.designation])), ta = Object.entries(va).sort((a, b) => b[1] - a[1]).slice(0, 10);
   mk('c-art', { type: 'bar', data: { labels: ta.map(([id]) => (an[id] || '').slice(0, 28)), datasets: [{ label: 'DH', data: ta.map(x => Math.round(x[1])), backgroundColor: '#2E7D32' }] }, options: { indexAxis: 'y', plugins: { legend: { display: false } } } });
-  const ar = Object.fromEntries(arts.map(a => [a.id, a.rayon_id])), vr = {};
-  ls.forEach(l => { const k = ar[l.article_id] ? (rayName[ar[l.article_id]] || 'Autre') : 'Sans rayon'; vr[k] = (vr[k] || 0) + Number(l.valeur); });
-  const tr = Object.entries(vr).sort((a, b) => b[1] - a[1]);
-  mk('c-ray', { type: 'doughnut', data: { labels: tr.map(x => x[0]), datasets: [{ data: tr.map(x => Math.round(x[1])), backgroundColor: tr.map((_, i) => pal[i % pal.length]) }] }, options: { plugins: { legend: { position: 'bottom' } } } });
+  const au = Object.fromEntries(arts.map(a => [a.id, a.univers])), vu = {};
+  ls.forEach(l => { const k = au[l.article_id] || 'Sans univers'; vu[k] = (vu[k] || 0) + Number(l.valeur); });
+  const tu = Object.entries(vu).sort((a, b) => b[1] - a[1]);
+  mk('c-univ', { type: 'bar', data: { labels: tu.map(x => x[0]), datasets: [{ label: 'DH', data: tu.map(x => Math.round(x[1])), backgroundColor: tu.map((_, i) => pal[i % pal.length]) }] }, options: { indexAxis: 'y', plugins: { legend: { display: false } } } });
 }
 /* Actions par magasin selon le rôle et le statut (canValidate / canReopen : campagne-common.js) */
 function actionsMagasin(s, c) {
@@ -84,15 +89,16 @@ async function approve(id) { if (await validerEngagement(id, camps.find(x => x.i
 async function rejectE(id) { if (await rejeterEngagement(id)) load(); }
 /* Export consolidé : feuille « Consolidé » au format du modèle (infos article + bloc COLIS par magasin), + suivi + totaux */
 function exportConso() {
-  const c = camps.find(x => x.id === $('s-camp').value), ls = lignes.filter(okL), suivi = suiviAll.filter(s => regOk(s.magasin_id)), ray = $('f-ray').value;
+  const c = camps.find(x => x.id === $('s-camp').value), ls = lignes.filter(okL), suivi = suiviAll.filter(s => regOk(s.magasin_id)), ray = $('f-ray').value, un = $('f-univ').value;
   const mags = suivi.map(s => ({ id: s.magasin_id, nom: s.nom })); const cell = {};
   ls.forEach(l => { cell[l.article_id + '|' + l.magasin_id] = l.colis; });
-  const head = ['GENCODE', 'CODE INTERNE', 'LIBELLE ARTICLES', 'DEP', 'UB', 'ETAT', 'COLISAGE', 'PA HT (DH)', ...mags.map(m => m.nom), 'TOTAL COLIS', 'TOTAL QTE', 'TOTAL VAL ACHAT (DH)'];
+  const head = ['GENCODE', 'CODE INTERNE', 'LIBELLE ARTICLES', 'DEP', 'UB', 'UNIVERS', 'ETAT', 'COLISAGE', 'PA HT (DH)', ...mags.map(m => m.nom), 'TOTAL COLIS', 'TOTAL QTE', 'TOTAL VAL ACHAT (DH)'];
   const m1 = [head];
   for (const a of arts) {
     if (ray && String(a.rayon_id) !== ray) continue;
+    if (!univOkA(a, un)) continue;
     const v = mags.map(m => cell[a.id + '|' + m.id] || ''); const t = v.reduce((s, x) => s + (x || 0), 0); if (!t) continue;
-    m1.push([a.gencode, a.code_interne, a.designation, a.dep, a.ub, a.etat, a.colisage, a.pa_ht, ...v, t, t * a.colisage, +(t * a.colisage * (a.pa_ht || 0)).toFixed(2)]);
+    m1.push([a.gencode, a.code_interne, a.designation, a.dep, a.ub, a.univers || '', a.etat, a.colisage, a.pa_ht, ...v, t, t * a.colisage, +(t * a.colisage * (a.pa_ht || 0)).toFixed(2)]);
   }
   const m2 = [['Magasin', 'Code', 'Statut', 'Articles saisis', 'Articles campagne', 'Colis', 'Valeur DH', 'Validé le'],
     ...suivi.map(s => [s.nom, s.code, s.statut, s.nb_saisis, s.nb_articles, s.total_colis, +Number(s.valeur).toFixed(2), s.engage_le ? s.engage_le.slice(0, 10) : ''])];

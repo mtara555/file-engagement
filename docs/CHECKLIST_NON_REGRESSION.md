@@ -41,6 +41,10 @@ Version testée : ______  Testeur : ______  Date : ______
 | 25 | Admin : Campagnes → Modifier | champ « Rayon de la campagne » obligatoire ; enregistrement refusé sans rayon | |
 | 26 | Acheteur : valider un engagement d'une campagne avec rayon | aucune fenêtre de choix de rayon ; l'engagement Budget créé porte le rayon de la campagne (après `sql/21`) | |
 | 27 | Campagne ancienne sans rayon | liste : badge « à définir » ; à la validation, le choix du rayon est demandé | |
+| 28 | Admin : importer une maquette Excel | l'univers est obligatoire (ex. Univers bureau) ; les articles importés portent cet univers | |
+| 29 | Admin : réimporter un article déjà présent dans un autre univers | message de confirmation avant déplacement | |
+| 30 | Magasin : écran de saisie | articles regroupés par univers, avancement par univers, filtre par univers ; une seule soumission pour toute la campagne | |
+| 31 | Consolidé | filtre et colonne Univers, graphique « Valeur par univers », colonne UNIVERS dans l'export Excel | |
 
 ## Sécurité (à vérifier à chaque livraison SQL)
 - `sql/90_audit_rls.sql` : RLS active sur toutes les tables `campagne_*`, triggers `trg_engagement_verrou` / `trg_ligne_verrou` présents et actifs.

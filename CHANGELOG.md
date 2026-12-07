@@ -2,6 +2,17 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage sémantique.
 
+## [2.15.0] — 2026-12-07
+### Univers : une campagne (un rayon, tous les magasins) contient plusieurs univers
+- Exemple : « CAMPAGNE RDC AMEUBLEMENT 2027 » = rayon Ameublement, tous les magasins, avec les univers *Univers bureau*, *Chambre à coucher*, *Salon et séjour*, *Anniversaire*, *Autres*… Chaque univers est importé depuis **sa propre maquette Excel**.
+- **Le magasin saisit tous les univers puis soumet la campagne entière d'un coup** : un seul statut par magasin et par campagne. Le circuit soumission / validation / rejet est inchangé.
+- **Campagnes & articles** : l'import d'une maquette demande l'**univers** (obligatoire, suggestions des univers existants) ; filtre par univers, colonne Univers, récapitulatif « N univers : … » ; champ Univers dans la fiche article ; avertissement si des articles déjà présents dans un autre univers vont être déplacés.
+- **Engagement (saisie magasin)** : articles regroupés par univers, avec une ligne de titre qui affiche l'avancement (articles saisis, colis, valeur) mise à jour en direct ; filtre par univers.
+- **Consolidé** : filtre et colonne Univers (onglet « Totaux par article »), colonne UNIVERS dans l'export Excel, graphique « Valeur par univers » (remplace « Valeur par rayon », devenu inutile : une campagne = un rayon).
+- **`sql/22_univers_articles.sql`** (sauvegarde avant ; à exécuter **après** le déploiement) : colonne `campagne_articles.univers` + index. Sans ce script, l'application fonctionne comme en 2.14.0 (champs univers masqués). Les articles existants restent « sans univers » jusqu'au prochain import de leur maquette.
+- Hors périmètre de cette version : le rapport PDF n'est pas encore détaillé par univers.
+- Tests : 35 tests automatisés (nouveaux : regroupement et avancement par univers, import avec univers obligatoire, filtre et graphique du consolidé). Cache `file-engagement-v20`.
+
 ## [2.14.0] — 2026-12-06
 ### Règle métier : une maquette d'engagement = un seul rayon → le rayon est porté par la campagne
 - **Campagnes & articles** : nouveau champ **Rayon de la campagne** (obligatoire, colonne « Rayon » dans la liste). À l'enregistrement, les articles de la campagne **sans rayon** prennent celui de la campagne (les autres ne sont pas modifiés) ; l'import de la maquette Excel et les nouveaux articles reprennent le rayon de la campagne.

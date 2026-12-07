@@ -51,3 +51,24 @@ test('campagne : le rayon est obligatoire, enregistré avec la campagne et repri
   await expect.poll(() => calls.find(c => c.method === 'PATCH' && c.table === 'campagnes')?.body.rayon_id).toBe('2');
   await expect.poll(() => calls.some(c => c.method === 'PATCH' && c.table === 'campagne_articles' && c.query.includes('rayon_id=is.null'))).toBeTruthy();
 });
+
+test('import d\'une maquette : l\'univers est obligatoire, appliqué aux articles, et prévient si des articles changent d\'univers (v2.15.0)', async ({ page }) => {
+  const { calls } = await setup(page, { role: 'admin' });
+  await page.goto('/campagnes.html'); await expect(page.locator('#camp-body tr')).toHaveCount(1); await page.evaluate(() => selCamp('c1'));
+  await expect(page.locator('#art-body tr')).toHaveCount(6);
+  await expect(page.locator('#univ-sum')).toContainText('2 univers');
+  await page.selectOption('#f-univ', 'Salon et séjour'); await expect(page.locator('#art-body tr')).toHaveCount(3);
+  await page.selectOption('#f-univ', '');
+  const art = cle => ({ cle, gencode: cle, code_interne: 'CI' + cle, designation: 'ARTICLE ' + cle, dep: null, ub: 'UB1', etat: null, colisage: 6, pa_ht: 2, ordre: 1, fou_nom: null });
+  const dialogs = []; page.on('dialog', d => { dialogs.push(d.message()); d.accept(); });
+  // 1) sans univers : refusé
+  await page.evaluate(a => { pending = { sheet: 'RDC 2027', blocks: [], articles: [a] }; $('imp-univ').value = ''; confirmImport(); }, art('9990001'));
+  await expect(page.locator('#toast')).toContainText('Indiquez l\'univers');
+  expect(calls.some(c => c.method === 'POST' && c.table === 'campagne_articles')).toBeFalsy();
+  // 2) avec univers : les articles portent l'univers
+  await page.evaluate(a => { pending = { sheet: 'RDC 2027', blocks: [], articles: [a] }; $('imp-univ').value = 'Anniversaire'; confirmImport(); }, art('9990001'));
+  await expect.poll(() => calls.find(c => c.method === 'POST' && c.table === 'campagne_articles')?.body?.[0]?.univers).toBe('Anniversaire');
+  // 3) article déjà présent dans un autre univers : confirmation avant déplacement
+  await page.evaluate(a => { pending = { sheet: 'RDC 2027', blocks: [], articles: [a] }; $('imp-univ').value = 'Anniversaire'; confirmImport(); }, art('366525780'));
+  await expect.poll(() => dialogs.some(m => m.includes('déjà dans un autre univers') && m.includes('Anniversaire'))).toBeTruthy();
+});

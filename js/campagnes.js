@@ -1,3 +1,4 @@
+let univOk = false;  // colonne campagne_articles.univers disponible (sql/22_univers_articles.sql)
 let rayOk = false;   // colonne campagnes.rayon_id disponible (sql/21_rayon_campagne.sql)
 let camps = [], cur = null, arts = [], editCamp = null, editArt = null, pending = null;
 const closeM = id => $(id).classList.remove('on');
@@ -16,6 +17,8 @@ async function loadCamps() {
   camps = c || [];
   await loadRay(); rayOk = !(await db.from('campagnes').select('rayon_id').limit(1)).error;
   document.querySelectorAll('.rayc-ui').forEach(el => el.classList.toggle('hide', !rayOk));
+  univOk = !(await db.from('campagne_articles').select('univers').limit(1)).error;
+  document.querySelectorAll('.univ-ui').forEach(el => el.classList.toggle('hide', !univOk));
   const nbArt = {};
   for (const x of camps) { const { count } = await db.from('campagne_articles').select('id', { count: 'exact', head: true }).eq('campagne_id', x.id); nbArt[x.id] = count || 0; }
   const nbEng = {}; (e || []).forEach(x => { if (x.statut === 'engage') nbEng[x.campagne_id] = (nbEng[x.campagne_id] || 0) + 1; });
@@ -68,7 +71,16 @@ async function selCamp(id) {
   arts = await fetchAll(() => db.from('campagne_articles').select('*').eq('campagne_id', id).order('ordre'));
   const ubs = [...new Set(arts.map(a => a.ub).filter(Boolean))].sort();
   $('f-ub').innerHTML = '<option value="">Toutes sous-familles (UB)</option>' + ubs.map(u => `<option>${esc(u)}</option>`).join('');
-  await loadFou(); renderArts(); $('art-card').scrollIntoView({ behavior: 'smooth' });
+  refreshUniv(); await loadFou(); renderArts(); $('art-card').scrollIntoView({ behavior: 'smooth' });
+}
+/* Univers (sql/22) : liste des univers de la campagne pour le filtre, la saisie assistée et le récapitulatif */
+function refreshUniv() {
+  const cnt = {}; arts.forEach(a => { const k = a.univers || ''; cnt[k] = (cnt[k] || 0) + 1; });
+  const noms = Object.keys(cnt).filter(Boolean).sort(), keep = $('f-univ').value;
+  $('f-univ').innerHTML = '<option value="">Tous les univers</option>' + noms.map(u => `<option value="${esc(u)}">${esc(u)} (${cnt[u]})</option>`).join('') + (cnt[''] ? `<option value="__none">Sans univers (${cnt['']})</option>` : '');
+  $('f-univ').value = [...$('f-univ').options].some(o => o.value === keep) ? keep : '';
+  $('dl-univ').innerHTML = noms.map(u => `<option value="${esc(u)}">`).join('');
+  $('univ-sum').innerHTML = noms.length || cnt[''] ? '<b>' + noms.length + ' univers</b> : ' + noms.map(u => esc(u) + ' (' + cnt[u] + ')').join(' · ') + (cnt[''] ? ' · <span class="badge b-retard">' + cnt[''] + ' article(s) sans univers</span>' : '') : '';
 }
 /* Fournisseur par article (sql/17_fournisseurs_articles.sql) : fouOk = colonne disponible */
 let fouList = null, fouOk = false;
@@ -83,7 +95,8 @@ async function loadFou() {
 const fouNom = id => id == null ? '' : ((fouList || []).find(f => String(f.id) === String(id)) || {}).nom || '?';
 function listArts() {
   const ub = $('f-ub').value, ac = $('f-actif').value;
-  return arts.filter(a => (!ub || a.ub === ub) && (ac === '' || (ac === '1') === a.actif) &&
+  const un = $('f-univ').value;
+  return arts.filter(a => (!ub || a.ub === ub) && (!un || (un === '__none' ? !a.univers : a.univers === un)) && (ac === '' || (ac === '1') === a.actif) &&
     matchAll([a.gencode, a.code_interne, a.designation, a.ub].join(' '), $('q').value));
 }
 async function attribuerFou() {
@@ -103,10 +116,10 @@ function renderArts() {
   $('art-count').textContent = list.length + ' / ' + arts.length + ' articles';
   $('art-body').innerHTML = list.slice(0, 400).map(a => `<tr style="${a.actif ? '' : 'opacity:.5'}">
     <td><input type="checkbox" ${a.actif ? 'checked' : ''} onchange="toggleArt('${a.id}',this.checked)"></td>
-    <td>${a.image_url ? `<img class="thumb" loading="lazy" src="${esc(a.image_url)}" onclick="openArt('${a.id}')">` : `<span class="noimg" style="cursor:pointer" onclick="openArt('${a.id}')">+</span>`}</td><td>${esc(a.gencode)}</td><td>${esc(a.code_interne)}</td><td>${esc(a.designation)}</td><td>${esc(a.dep)}</td><td>${esc(a.ub)}</td>
+    <td>${a.image_url ? `<img class="thumb" loading="lazy" src="${esc(a.image_url)}" onclick="openArt('${a.id}')">` : `<span class="noimg" style="cursor:pointer" onclick="openArt('${a.id}')">+</span>`}</td><td>${esc(a.gencode)}</td><td>${esc(a.code_interne)}</td><td>${esc(a.designation)}</td><td class="univ-ui ${univOk ? '' : 'hide'}" style="font-size:12px">${a.univers ? esc(a.univers) : '<span class="muted">—</span>'}</td><td>${esc(a.dep)}</td><td>${esc(a.ub)}</td>
     <td>${esc(a.etat)}</td><td class="fou-ui ${fouOk ? '' : 'hide'}" style="font-size:12px">${a.fournisseur_id != null ? esc(fouNom(a.fournisseur_id)) : '<span class="muted">—</span>'}</td><td class="n">${a.colisage}</td><td class="n">${a.pa_ht == null ? '—' : nf(a.pa_ht, 4)}</td>
     <td><button class="btn sm ghost" onclick="openArt('${a.id}')">✎</button></td></tr>`).join('') +
-    (list.length > 400 ? `<tr><td colspan="12" class="muted">400 premières lignes affichées — affinez la recherche.</td></tr>` : '');
+    (list.length > 400 ? `<tr><td colspan="13" class="muted">400 premières lignes affichées — affinez la recherche.</td></tr>` : '');
 }
 async function toggleArt(id, v) {
   const { error } = await db.from('campagne_articles').update({ actif: v }).eq('id', id);
@@ -120,6 +133,7 @@ async function openArt(id) {
   await loadRay();
   editArt = id ? arts.find(a => a.id === id) : null; const a = editArt || {};
   $('a-g').value = a.gencode || ''; $('a-ci').value = a.code_interne || ''; $('a-des').value = a.designation || '';
+  $('a-univ').value = a.univers || (!editArt && $('f-univ').value && $('f-univ').value !== '__none' ? $('f-univ').value : '');
   $('a-dep').value = a.dep || ''; $('a-ub').value = a.ub || ''; $('a-etat').value = a.etat || ''; $('a-cond').value = a.colisage || 1; $('a-pa').value = a.pa_ht ?? '';
   $('a-ray').innerHTML = '<option value="">—</option>' + rayList.filter(r => r.actif !== false || String(r.id) === String(a.rayon_id)).map(r => `<option value="${r.id}">${esc(r.libelle)}</option>`).join(''); $('a-ray').value = a.rayon_id || (!editArt && cur?.rayon_id) || '';
   await loadFou(); $('a-fou').value = a.fournisseur_id != null ? String(a.fournisseur_id) : '';
@@ -138,6 +152,7 @@ async function saveArt() {
     dep: $('a-dep').value.trim() || null, ub: $('a-ub').value.trim() || null, etat: $('a-etat').value || null, rayon_id: $('a-ray').value || null, colisage: cond,
     pa_ht: $('a-pa').value === '' ? null : parseFloat($('a-pa').value) };
   if (fouOk) row.fournisseur_id = $('a-fou').value || null;
+  if (univOk) row.univers = $('a-univ').value.trim() || null;
   if (imgFile) {
     try {
       const blob = await resizeImg(imgFile); const path = `${cur.id}/${row.cle.replace(/[^A-Za-z0-9_-]/g, '_')}-${Date.now()}.jpg`;
@@ -159,14 +174,19 @@ async function importXlsx(inp) {
     pending = await parseRDC(f);
     const nouveaux = pending.articles.filter(a => !arts.some(x => x.cle === a.cle)).length;
     $('imp-info').innerHTML = `Onglet <b>${esc(pending.sheet)}</b> : <b>${pending.articles.length}</b> articles détectés (dont <b>${nouveaux}</b> nouveaux) pour la campagne <b>${esc(cur.code)}</b>.<br>Magasins détectés dans le fichier : ${pending.blocks.length}.`;
+    if (univOk) $('imp-univ').value = $('f-univ').value && $('f-univ').value !== '__none' ? $('f-univ').value : '';   // une maquette = un univers
     $('m-imp').classList.add('on');
   } catch (e) { toast(humanError(e, 'campagnes'), 'err'); }
 }
 async function confirmImport() {
+  const univ = univOk ? $('imp-univ').value.trim() : '';
+  if (univOk && !univ) return toast('Indiquez l\'univers de cette maquette (ex. Univers bureau)', 'err');
+  const deplaces = univOk ? pending.articles.filter(a => arts.some(x => x.cle === a.cle && x.univers && x.univers !== univ)).length : 0;
+  if (deplaces && !confirm(deplaces + ' article(s) de cette maquette sont déjà dans un autre univers : ils seront déplacés vers « ' + univ + ' ». Continuer ?')) return;
   $('imp-go').disabled = true;
   try {
     await loadFou();
-    const rows = pending.articles.map(({ fou_nom, ...a }) => ({ ...a, campagne_id: cur.id, ...(cur.rayon_id != null ? { rayon_id: cur.rayon_id } : {}) }));   // une maquette = un seul rayon : celui de la campagne
+    const rows = pending.articles.map(({ fou_nom, ...a }) => ({ ...a, campagne_id: cur.id, ...(cur.rayon_id != null ? { rayon_id: cur.rayon_id } : {}), ...(univOk ? { univers: univ } : {}) }));   // une maquette = un seul rayon : celui de la campagne
     for (let i = 0; i < rows.length; i += 200) {
       const { error } = await db.from('campagne_articles').upsert(rows.slice(i, i + 200), { onConflict: 'campagne_id,cle' });
       if (error) throw error;

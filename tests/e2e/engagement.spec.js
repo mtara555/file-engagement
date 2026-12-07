@@ -116,3 +116,17 @@ test('recherche plein texte multi-mots et filtres (T3.5)', async ({ page }) => {
   await page.fill('#q', ''); await page.selectOption('#f-img', '1'); await expect(page.locator('input.q')).toHaveCount(1);
   await page.selectOption('#f-img', '0'); await expect(page.locator('input.q')).toHaveCount(5);
 });
+
+test('univers : les articles sont regroupés par univers, avec avancement par univers et filtre (v2.15.0)', async ({ page }) => {
+  await setup(page, { role: 'magasin' });
+  await page.goto('/engagement.html'); await expect(page.locator('input.q')).toHaveCount(6);
+  const heads = page.locator('tr.univ-h');
+  await expect(heads).toHaveCount(2);
+  await expect(heads.nth(0)).toContainText('Univers bureau'); await expect(heads.nth(0)).toContainText('0 / 3 saisis');
+  await expect(heads.nth(1)).toContainText('Salon et séjour');
+  await qty(page, 0).fill('2'); await qty(page, 0).dispatchEvent('change');
+  await expect(heads.nth(0)).toContainText('1 / 3 saisis'); await expect(heads.nth(0)).toContainText('2 colis');
+  await expect(heads.nth(1)).toContainText('0 / 3 saisis');
+  await page.selectOption('#f-univ', 'Salon et séjour');
+  await expect(page.locator('tr.univ-h')).toHaveCount(1); await expect(page.locator('input.q')).toHaveCount(3);
+});

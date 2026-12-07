@@ -119,3 +119,6 @@ td input.q.has { border-color:var(--green); }
 @media (max-width:360px){ .kpi b { font-size:16px; } .topbar .brand { font-size:13px; } }
 
 .nowrap { white-space:nowrap; }
+
+/* Univers d'une campagne (v2.15.0) */
+tr.univ-h td { background:#E8ECF7; color:var(--navy); padding:9px 10px; font-size:14px; border-top:2px solid #C9D1EA; }

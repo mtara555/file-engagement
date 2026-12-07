@@ -37,3 +37,18 @@ test('consolidé : l\'admin peut rouvrir un engagement soumis ou validé', async
   await page.goto('/consolide.html'); await expect(page.locator('#b-suivi tr').first()).toBeVisible();
   await expect(page.locator('#b-suivi button', { hasText: 'Rouvrir' })).toHaveCount(2);
 });
+
+test('consolidé : filtre et colonne univers, graphique par univers (v2.15.0)', async ({ page }) => {
+  await setup(page, { role: 'admin' }); await page.goto('/consolide.html');
+  await expect(page.locator('#b-suivi tr')).toHaveCount(4);
+  await expect(page.locator('#f-univ')).toBeVisible();
+  await expect(page.locator('#f-univ option')).toHaveText(['Tous les univers', 'Salon et séjour', 'Univers bureau']);
+  await page.click('button[data-t="art"]');
+  const total = await page.locator('#b-art tr').count();
+  expect(total).toBeGreaterThan(0);
+  await page.selectOption('#f-univ', 'Univers bureau');
+  const rows = page.locator('#b-art tr'); const n = await rows.count();
+  expect(n).toBeGreaterThan(0); expect(n).toBeLessThanOrEqual(total);
+  for (let i = 0; i < n; i++) await expect(rows.nth(i)).toContainText('Univers bureau');
+  await page.click('button[data-t="graph"]'); await expect(page.locator('#c-univ')).toBeVisible();
+});

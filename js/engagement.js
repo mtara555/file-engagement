@@ -43,6 +43,9 @@ async function loadEng() {
     const l = await fetchAll(() => db.from('campagne_lignes').select('article_id,colis').eq('engagement_id', eng.id).order('article_id'));
     l.forEach(x => { if (x.colis > 0) { vals[x.article_id] = x.colis; saved[x.article_id] = x.colis; } });
   }
+  const univs = [...new Set(arts.map(a => a.univers).filter(Boolean))], keepU = $('f-univ').value;   // univers (sql/22) : ordre de la maquette
+  $('f-univ').innerHTML = '<option value="">Tous les univers</option>' + univs.map(u => `<option value="${esc(u)}">${esc(u)}</option>`).join('') + (arts.some(a => !a.univers) && univs.length ? '<option value="__none">Sans univers</option>' : '');
+  $('f-univ').value = [...$('f-univ').options].some(o => o.value === keepU) ? keepU : ''; $('f-univ').classList.toggle('hide', !univs.length);
   const ubs = [...new Set(arts.map(a => a.ub).filter(Boolean))].sort();
   $('f-ub').innerHTML = '<option value="">Toutes UB</option>' + ubs.map(u => `<option>${esc(u)}</option>`).join('');
   const st = eng?.statut || 'non_commence';
@@ -76,19 +79,36 @@ async function loadEng() {
 
 function render() {
   const q = $('q').value, ub = $('f-ub').value, sel = $('f-sel').value, im = $('f-img').value, tri = $('f-tri').value, L = locked();
-  const list = arts.filter(a => (!ub || a.ub === ub) && (sel === '' || (sel === '1') === !!vals[a.id]) &&
+  const un = $('f-univ').value;
+  const list = arts.filter(a => (!ub || a.ub === ub) && (!un || (un === '__none' ? !a.univers : a.univers === un)) && (sel === '' || (sel === '1') === !!vals[a.id]) &&
     (!im || (im === '1') === !!a.image_url) && matchAll([a.gencode, a.code_interne, a.designation, a.ub].join(' '), q));
   if (tri === 'des') list.sort((x, y) => norm(x.designation).localeCompare(norm(y.designation)));
   else if (tri === 'val') list.sort((x, y) => (vals[y.id] || 0) * y.colisage * (y.pa_ht || 0) - (vals[x.id] || 0) * x.colisage * (x.pa_ht || 0));
   else if (tri === 'pa') list.sort((x, y) => (y.pa_ht || 0) - (x.pa_ht || 0));
-  $('body').innerHTML = list.slice(0, 300).map(a => `<tr><td>${a.image_url ? `<img class="thumb" loading="lazy" src="${esc(a.image_url)}" onclick="zoom('${esc(a.image_url)}')">` : '<span class="noimg">▫</span>'}</td><td>${esc(a.gencode || a.code_interne)}</td><td>${esc(a.designation)}</td>
+  const rowOf = a => `<tr><td>${a.image_url ? `<img class="thumb" loading="lazy" src="${esc(a.image_url)}" onclick="zoom('${esc(a.image_url)}')">` : '<span class="noimg">▫</span>'}</td><td>${esc(a.gencode || a.code_interne)}</td><td>${esc(a.designation)}</td>
     <td class="hide-sm">${esc(a.ub)}</td><td class="n">${a.colisage}</td><td class="n hide-sm">${a.pa_ht == null ? '—' : nf(a.pa_ht, 2)}</td>
     <td class="n"><input data-id="${a.id}" class="q ${vals[a.id] ? 'has' : ''} ${vals[a.id] !== saved[a.id] ? 'dirty' : ''}" type="number" min="0" step="1" inputmode="numeric" ${L ? 'disabled' : ''}
       value="${vals[a.id] || ''}" onchange="setV('${a.id}',this)"></td>
     <td class="n" id="qt-${a.id}">${vals[a.id] ? nf(vals[a.id] * a.colisage) : ''}</td>
-    <td class="n hide-sm" id="vl-${a.id}">${vals[a.id] && a.pa_ht ? nf(vals[a.id] * a.colisage * a.pa_ht, 2) : ''}</td></tr>`).join('') +
+    <td class="n hide-sm" id="vl-${a.id}">${vals[a.id] && a.pa_ht ? nf(vals[a.id] * a.colisage * a.pa_ht, 2) : ''}</td></tr>`;
+  $('body').innerHTML = groupRows(list.slice(0, 300), rowOf) +
     (list.length > 300 ? '<tr><td colspan="9" class="muted">300 premières lignes affichées — utilisez la recherche ou le filtre UB.</td></tr>' : '');
   totals();
+}
+/* Univers (sql/22) : une ligne de titre par univers, avec son avancement (articles saisis, colis, valeur) */
+const univKey = a => a.univers || '';
+function groupRows(list, rowOf) {
+  if (!arts.some(a => a.univers)) return list.map(rowOf).join('');   // campagne sans univers : affichage inchangé
+  const keys = []; list.forEach(a => { if (!keys.includes(univKey(a))) keys.push(univKey(a)); });
+  return keys.map((k, i) => `<tr class="univ-h"><td colspan="9"><b>${esc(k || 'Sans univers')}</b> <span class="muted" id="uh-${i}" data-k="${esc(k)}"></span></td></tr>`
+    + list.filter(a => univKey(a) === k).map(rowOf).join('')).join('');
+}
+function updUniv() {
+  document.querySelectorAll('[id^="uh-"]').forEach(el => {
+    const k = el.dataset.k; let n = 0, tot = 0, col = 0, val = 0;
+    arts.forEach(a => { if (univKey(a) !== k) return; tot++; const v = vals[a.id]; if (v) { n++; col += v; val += v * a.colisage * (a.pa_ht || 0); } });
+    el.textContent = `— ${n} / ${tot} saisis · ${nf(col)} colis · ${nf(val, 2)} DH`;
+  });
 }
 function zoom(u) { $('zoom-img').src = u; $('zoom').classList.add('on'); }
 function setV(id, el) {
@@ -123,6 +143,7 @@ function changeCtx() {
 function totals() {
   let nb = 0, colis = 0, qte = 0, val = 0;
   for (const a of arts) { const v = vals[a.id]; if (!v) continue; nb++; colis += v; qte += v * a.colisage; val += v * a.colisage * (a.pa_ht || 0); }
+  updUniv();
   $('t-nb').textContent = nf(nb); $('t-colis').textContent = nf(colis); $('t-qte').textContent = nf(qte); $('t-val').textContent = nf(val, 2);
   updateDirty();
 }

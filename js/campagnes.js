@@ -171,9 +171,9 @@ async function importXlsx(inp) {
   if (!cur) return toast('Choisissez d\'abord une campagne', 'err');
   toast('Lecture du fichier…');
   try {
-    pending = await parseRDC(f);
+    pending = await parseMaquette(f);
     const nouveaux = pending.articles.filter(a => !arts.some(x => x.cle === a.cle)).length;
-    $('imp-info').innerHTML = `Onglet <b>${esc(pending.sheet)}</b> : <b>${pending.articles.length}</b> articles détectés (dont <b>${nouveaux}</b> nouveaux) pour la campagne <b>${esc(cur.code)}</b>.<br>Magasins détectés dans le fichier : ${pending.blocks.length}.`;
+    $('imp-info').innerHTML = `Onglet <b>${esc(pending.sheet)}</b> : <b>${pending.articles.length}</b> articles détectés (dont <b>${nouveaux}</b> nouveaux) pour la campagne <b>${esc(cur.code)}</b>.${pending.blocks.length ? '<br>Magasins détectés dans le fichier : ' + pending.blocks.length + '.' : ''}`;
     if (univOk) $('imp-univ').value = $('f-univ').value && $('f-univ').value !== '__none' ? $('f-univ').value : '';   // une maquette = un univers
     $('m-imp').classList.add('on');
   } catch (e) { toast(humanError(e, 'campagnes'), 'err'); }

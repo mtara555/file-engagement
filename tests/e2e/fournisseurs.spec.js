@@ -72,3 +72,28 @@ test('import d\'une maquette : l\'univers est obligatoire, appliqué aux article
   await page.evaluate(a => { pending = { sheet: 'RDC 2027', blocks: [], articles: [a] }; $('imp-univ').value = 'Anniversaire'; confirmImport(); }, art('366525780'));
   await expect.poll(() => dialogs.some(m => m.includes('déjà dans un autre univers') && m.includes('Anniversaire'))).toBeTruthy();
 });
+
+test('import du modèle MODELE_IMPORTATION_ENGAGEMENT.xlsx : colonnes UB/REF/GENCODE/DEP-BOMBE/FOURNISSEURS/DESIGNATION/PCB/PA HT (v2.16.0)', async ({ page }) => {
+  const XLSX = require('xlsx');
+  const aoa = [['UB', 'PHOTO', 'REF', 'GENCODE', 'DEP/BOMBE', 'FOURNISSEURS', 'DESIGNATION', 'PCB', 'PA HT', 'PV', '%MGE', 'PV PROMO', 'N %MGE S/PVP'],
+    ['BUREAU', null, 'REF1', 3665257809991, 'dep1', 'BIC', 'BUREAU ANGLE', 6, '12,5', 99, 0.3, 89, 0.2],
+    ['BUREAU', null, 'REF2', null, null, null, 'CHAISE SANS GENCODE', 2, 40, 120, 0.3, null, null],
+    ['BUREAU', null, null, null, null, null, 'LIGNE SANS CODE', 1, 1, null, null, null, null],
+    ['TOTAL', null, null, null, null, null, 'TOTAL BUREAU', null, null, null, null, null, null],
+    ['SALON', null, 'REF3', 3665257809991, 'dep2', 'BIC', 'DOUBLON GENCODE', 0, null, 5, null, null, null]];
+  const ws = XLSX.utils.aoa_to_sheet(aoa), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Feuil1');
+  const buffer = Buffer.from(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }));
+  const { calls } = await setup(page, { role: 'admin' });
+  await page.goto('/campagnes.html'); await expect(page.locator('#camp-body tr')).toHaveCount(1); await page.evaluate(() => selCamp('c1'));
+  page.on('dialog', d => d.accept());
+  await page.setInputFiles('#xl', { name: 'MODELE_IMPORTATION_ENGAGEMENT.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer });
+  await expect(page.locator('#imp-info')).toContainText('3 articles détectés');
+  await page.fill('#imp-univ', 'Univers bureau'); await page.click('#imp-go');
+  await expect.poll(() => calls.some(c => c.method === 'POST' && c.table === 'campagne_articles')).toBeTruthy();
+  const rows = calls.find(c => c.method === 'POST' && c.table === 'campagne_articles').body;
+  expect(rows).toHaveLength(3);
+  expect(rows[0]).toMatchObject({ cle: '3665257809991', gencode: '3665257809991', code_interne: 'REF1', designation: 'BUREAU ANGLE', dep: 'DEP1', ub: 'BUREAU', colisage: 6, pa_ht: 12.5, univers: 'Univers bureau', rayon_id: 1 });
+  expect(rows[1]).toMatchObject({ cle: 'CIREF2', gencode: null, code_interne: 'REF2', colisage: 2, pa_ht: 40 });
+  expect(rows[2].cle).toMatch(/^3665257809991#/); expect(rows[2].colisage).toBe(1);   // doublon de gencode conservé, PCB 0 -> 1
+  expect(rows.some(r => 'fou_nom' in r)).toBeFalsy();
+});

@@ -2,6 +2,14 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage sémantique.
 
+## [2.16.0] — 2026-12-07
+### Import du modèle de maquette d'engagement (MODELE_IMPORTATION_ENGAGEMENT.xlsx)
+- **Campagnes & articles** : l'import reconnaît le nouveau modèle, colonnes `UB | PHOTO | REF | GENCODE | DEP/BOMBE | FOURNISSEURS | DESIGNATION | PCB | PA HT | PV | %MGE | PV PROMO | N %MGE S/PVP` (détection par les en-têtes, quel que soit le nom de l'onglet). L'ancien format « RDC 2027 » reste accepté.
+- Correspondances : REF → code interne ; GENCODE → clé de l'article (à défaut `CI` + REF) ; PCB → colisage (0 ou vide → 1) ; PA HT → prix d'achat (virgule décimale acceptée) ; DEP/BOMBE → DEP ; FOURNISSEURS → fournisseur (rattachement par le nom, comme avant) ; UB → sous-famille. Les lignes sans code et les lignes TOTAL sont ignorées ; un gencode en doublon est conservé.
+- **Non importés pour l'instant** : PHOTO (les images se gèrent par « Images en lot » ou sont reprises d'une autre campagne), PV, %MGE, PV PROMO, N %MGE S/PVP.
+- Le fichier modèle est conservé dans `docs/MODELE_IMPORTATION_ENGAGEMENT.xlsx`. Aucun script SQL pour cette version.
+- Tests : 36 tests automatisés (nouveau : import complet du modèle avec univers). Cache `file-engagement-v21`.
+
 ## [2.15.0] — 2026-12-07
 ### Univers : une campagne (un rayon, tous les magasins) contient plusieurs univers
 - Exemple : « CAMPAGNE RDC AMEUBLEMENT 2027 » = rayon Ameublement, tous les magasins, avec les univers *Univers bureau*, *Chambre à coucher*, *Salon et séjour*, *Anniversaire*, *Autres*… Chaque univers est importé depuis **sa propre maquette Excel**.

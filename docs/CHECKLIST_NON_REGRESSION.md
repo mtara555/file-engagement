@@ -44,6 +44,7 @@ Version testée : ______  Testeur : ______  Date : ______
 | 28 | Admin : importer une maquette Excel | l'univers est obligatoire (ex. Univers bureau) ; les articles importés portent cet univers | |
 | 29 | Admin : réimporter un article déjà présent dans un autre univers | message de confirmation avant déplacement | |
 | 30 | Magasin : écran de saisie | articles regroupés par univers, avancement par univers, filtre par univers ; une seule soumission pour toute la campagne | |
+| 32 | Admin : importer `docs/MODELE_IMPORTATION_ENGAGEMENT.xlsx` rempli | articles créés avec REF, GENCODE, DEP, fournisseur, PCB, PA HT, UB et l'univers saisi ; lignes TOTAL ignorées | |
 | 31 | Consolidé | filtre et colonne Univers, graphique « Valeur par univers », colonne UNIVERS dans l'export Excel | |
 
 ## Sécurité (à vérifier à chaque livraison SQL)

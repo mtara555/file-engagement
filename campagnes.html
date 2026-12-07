@@ -17,7 +17,7 @@
   <div class="card hide" id="art-card">
     <div class="row"><h2 class="grow" style="margin:0" id="art-title">Articles</h2>
       <button class="btn ghost" onclick="openArt()">+ Article</button>
-      <button class="btn" onclick="document.getElementById('xl').click()">⬆ Importer le modèle Excel (RDC 2027)</button>
+      <button class="btn" onclick="document.getElementById('xl').click()">⬆ Importer une maquette Excel</button>
       <input type="file" id="xl" accept=".xlsx,.xlsm,.xls" class="hide" onchange="importXlsx(this)"></div>
     <div class="row"><input id="q" class="grow" placeholder="Rechercher (code, EAN, désignation)…" oninput="renderArts()">
       <select id="f-univ" class="univ-ui" onchange="renderArts()"><option value="">Tous les univers</option></select>
@@ -57,7 +57,7 @@
     <button class="btn sm red hide" id="a-rmimg" onclick="rmImg()">Retirer</button></div>
   <div class="row" style="margin-top:14px"><button class="btn" onclick="saveArt()">Enregistrer</button><button class="btn ghost" onclick="closeM('m-art')">Annuler</button></div></div></div>
 
-<div class="modal-bg" id="m-imp"><div class="modal"><h3>Import du modèle Excel</h3>
+<div class="modal-bg" id="m-imp"><div class="modal"><h3>Import d'une maquette Excel</h3>
   <p id="imp-info" class="muted"></p>
   <div class="univ-ui"><label class="f">Univers de cette maquette *</label><input id="imp-univ" list="dl-univ" style="width:100%" placeholder="Univers bureau, Salon et séjour, Anniversaire…"></div>
   <div class="row" style="margin-top:14px"><button class="btn" id="imp-go" onclick="confirmImport()">Importer / mettre à jour</button><button class="btn ghost" onclick="closeM('m-imp')">Annuler</button></div>

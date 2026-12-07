@@ -216,6 +216,43 @@ async function parseRDC(file) {
     head.forEach((x, i) => { if (i >= 13 && x === 'COLIS' && labels[i]) blocks.push({ col: i, label: String(labels[i]).trim() }); });
     return { sheet, articles, blocks, rows, rowOf };
 }
+/* Modèle d'importation d'une maquette d'engagement (MODELE_IMPORTATION_ENGAGEMENT.xlsx) :
+   UB | PHOTO | REF | GENCODE | DEP/BOMBE | FOURNISSEURS | DESIGNATION | PCB | PA HT | PV | %MGE | PV PROMO | N %MGE S/PVP
+   PCB = colisage ; REF = code interne ; la photo n'est pas lue (images : écran « Images en lot » ou reprise d'une autre campagne). */
+async function parseModele(file) {
+    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+    const num = v => { if (v == null || v === '') return NaN; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(/\s/g, '').replace(',', '.')); return n; };
+    for (const sheet of wb.SheetNames) {
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheet], { header: 1, raw: true, defval: null });
+        const h = rows.findIndex(r => r.some(c => norm(c) === 'DESIGNATION') && r.some(c => norm(c) === 'PCB') && r.some(c => ['GENCODE', 'REF'].includes(norm(c))));
+        if (h < 0) continue;
+        const head = rows[h].map(norm), at = n => head.indexOf(n), start = p => head.findIndex(x => x.startsWith(p));
+        const C = { ub: at('UB'), ref: at('REF'), g: at('GENCODE'), dep: start('DEP'), fou: start('FOURNISSEUR'), lib: at('DESIGNATION'), pcb: at('PCB'), pa: start('PA HT') };
+        const articles = [], seen = new Set(), rowOf = {};
+        for (let i = h + 1; i < rows.length; i++) {
+            const r = rows[i], lib = String(r[C.lib] ?? '').trim();
+            if (!lib || norm(lib).startsWith('TOTAL')) continue;
+            const g = C.g >= 0 && r[C.g] != null && String(r[C.g]).trim() !== '' ? String(r[C.g]).trim() : null;
+            const ref = C.ref >= 0 && r[C.ref] != null && String(r[C.ref]).trim() !== '' ? String(r[C.ref]).trim() : null;
+            if (!g && !ref) continue;
+            let cle = g || 'CI' + ref; if (seen.has(cle)) cle += '#' + i; seen.add(cle);
+            const pcb = parseInt(num(r[C.pcb])), pa = num(r[C.pa]);
+            articles.push({ cle, gencode: g, gencode_2026: null, code_interne: ref, designation: lib,
+                dep: C.dep >= 0 && r[C.dep] ? String(r[C.dep]).trim().toUpperCase() : null, ub: C.ub >= 0 && r[C.ub] ? String(r[C.ub]).replace(/\s+/g, ' ').trim() : null,
+                etat: null, colisage: pcb > 0 ? pcb : 1, pa_ht: isFinite(pa) ? pa : null, commentaire: null, ordre: i,
+                fou_nom: C.fou >= 0 && r[C.fou] ? String(r[C.fou]).trim() : null });
+            rowOf[cle] = i;
+        }
+        return { sheet, articles, blocks: [], rows, rowOf, format: 'modele' };
+    }
+    return null;
+}
+/* Import d'une maquette par l'administrateur : modèle d'engagement (prioritaire) ou ancien format « RDC 2027 » */
+async function parseMaquette(file) {
+    const m = await parseModele(file); if (m) return m;
+    try { return await parseRDC(file); }
+    catch (e) { throw new Error('Fichier non reconnu. Colonnes attendues : UB, REF, GENCODE, DEP/BOMBE, FOURNISSEURS, DESIGNATION, PCB, PA HT (modèle MODELE_IMPORTATION_ENGAGEMENT.xlsx). ' + e.message); }
+}
 /* Modèle simple d'engagement : en-têtes GENCODE / CODE INTERNE / DESIGNATION / COLIS (une seule colonne COLIS) */
 async function parseSimple(file) {
     const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });

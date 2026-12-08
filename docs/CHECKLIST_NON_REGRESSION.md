@@ -48,6 +48,12 @@ Version testée : ______  Testeur : ______  Date : ______
 | 33 | Import du modèle avec PV / %MGE / PV PROMO / N %MGE (après `sql/23`) | valeurs visibles dans la liste admin ; marges en % (0,35 devient 35 %) | |
 | 34 | Fiche article (ajout / modification) | 4 champs PV, %MGE, PV PROMO, N %MGE enregistrés | |
 | 35 | Écran magasin, consolidé, exports Excel, rapport PDF | PV et marges présents partout ; smartphone : ligne compacte sans décalage de la saisie | |
+| 36 | Compte magasin AVEC rayon | ne voit que la campagne de son rayon ; saisie et soumission normales | |
+| 37 | Compte magasin SANS rayon | message « aucun rayon », aucune campagne | |
+| 38 | Directeur | voit les campagnes de tous les rayons, données de son magasin seul ; aucun bouton de saisie, d'enregistrement ni de soumission | |
+| 39 | Manager d'un autre rayon / d'un autre magasin | ne voit pas l'engagement ; impossible d'en créer un sur une autre campagne (testé côté base) | |
+| 40 | Import d'une maquette | refusé au-delà de 500 articles dans un univers ou de 12 univers dans la campagne | |
+| 41 | Écran de saisie d'une grosse campagne | onglets par univers, 500 articles affichés en entier | |
 | 31 | Consolidé | filtre et colonne Univers, graphique « Valeur par univers », colonne UNIVERS dans l'export Excel | |
 
 ## Sécurité (à vérifier à chaque livraison SQL)

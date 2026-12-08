@@ -124,3 +124,9 @@ td input.q.has { border-color:var(--green); }
 /* Univers d'une campagne (v2.15.0) */
 tr.univ-h td { background:#E8ECF7; color:var(--navy); padding:9px 10px; font-size:14px; border-top:2px solid #C9D1EA; }
 td.pv-m { display:none; }   /* ligne PV / marges : smartphone uniquement (v2.17.0) */
+
+/* Onglets par univers (v2.18.0) : jusqu'à 12 univers, défilement horizontal sur smartphone */
+.utabs { display:flex; gap:6px; overflow-x:auto; padding:6px 0 10px; margin:0 0 4px; }
+.utab { white-space:nowrap; border:1px solid #C9D1EA; background:#fff; color:var(--navy); border-radius:18px; padding:7px 14px; font-size:13px; font-weight:600; cursor:pointer; }
+.utab small { color:var(--gray); font-weight:500; margin-left:3px; }
+.utab.on { background:var(--navy); color:#fff; border-color:var(--navy); } .utab.on small { color:#C9D1EA; }

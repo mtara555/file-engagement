@@ -12,7 +12,10 @@ let camps = [], mags = [], arts = [], eng = null, vals = {}, saved = {}, parsed 
   const { data } = await db.from('campagnes').select('*').neq('statut', 'archivee').order('created_at', { ascending: false });
   camps = data || [];
   const { data: ry } = await db.from('rayons').select('id,libelle'); rayNom = Object.fromEntries((ry || []).map(r => [String(r.id), r.libelle]));
-  if (!camps.length) { $('banner').innerHTML = '<div class="banner warn">Aucune campagne disponible pour le moment.</div>'; return; }
+  if (!camps.length) {
+    $('banner').innerHTML = ME.isManager && !ME.rayon_id ? '<div class="banner err">Votre compte n\'est rattaché à <b>aucun rayon</b> : demandez à l\'administrateur de renseigner votre rayon pour voir les campagnes.</div>'
+      : ME.isManager ? '<div class="banner warn">Aucune campagne disponible pour votre rayon pour le moment.</div>' : '<div class="banner warn">Aucune campagne disponible pour le moment.</div>'; return;
+  }
   $('s-camp').innerHTML = camps.map(c => `<option value="${c.id}">${esc(c.code)} — ${esc(c.libelle)}${c.rayon_id != null && rayNom[String(c.rayon_id)] ? ' · rayon ' + esc(rayNom[String(c.rayon_id)]) : ''}${campagneOuverte(c) ? '' : ' (fermée)'}</option>`).join('');
   const open = camps.find(campagneOuverte); if (open) $('s-camp').value = open.id;
   const qs = new URLSearchParams(location.search);   // lien direct depuis le consolidé : ?camp=<id>&mag=<id>
@@ -23,7 +26,7 @@ let camps = [], mags = [], arts = [], eng = null, vals = {}, saved = {}, parsed 
 
 const magId = () => ME.isGlobal ? $('s-mag').value : ME.magasin_id;
 const camp = () => camps.find(c => c.id === $('s-camp').value);
-const readOnly = () => ME.isGlobal && !ME.isAdmin;   // validateur non-admin : consultation + validation / rejet uniquement
+const readOnly = () => ME.isDirecteur || (ME.isGlobal && !ME.isAdmin);   // validateur non-admin : consultation + validation / rejet uniquement
 const locked = () => readOnly() || (!ME.isAdmin && (!campagneOuverte(camp()) || ['soumis', 'engage'].includes(eng?.statut)));
 
 let lienBudget = null;
@@ -45,7 +48,10 @@ async function loadEng() {
   }
   const univs = [...new Set(arts.map(a => a.univers).filter(Boolean))], keepU = $('f-univ').value;   // univers (sql/22) : ordre de la maquette
   $('f-univ').innerHTML = '<option value="">Tous les univers</option>' + univs.map(u => `<option value="${esc(u)}">${esc(u)}</option>`).join('') + (arts.some(a => !a.univers) && univs.length ? '<option value="__none">Sans univers</option>' : '');
-  $('f-univ').value = [...$('f-univ').options].some(o => o.value === keepU) ? keepU : ''; $('f-univ').classList.toggle('hide', !univs.length);
+  $('f-univ').value = [...$('f-univ').options].some(o => o.value === keepU) ? keepU : '';
+  $('f-univ').classList.add('hide');   // remplacé par les onglets (menu conservé en interne)
+  $('univ-tabs').classList.toggle('hide', univs.length < 2);
+  if (!$('f-univ').value && univs.length > 1 && arts.length > 300) $('f-univ').value = univs[0];   // grosse campagne : un univers à la fois
   const ubs = [...new Set(arts.map(a => a.ub).filter(Boolean))].sort();
   $('f-ub').innerHTML = '<option value="">Toutes UB</option>' + ubs.map(u => `<option>${esc(u)}</option>`).join('');
   const st = eng?.statut || 'non_commence';
@@ -59,6 +65,7 @@ async function loadEng() {
     : '<div class="banner warn">Engagement soumis' + (eng.soumis_le ? ' le ' + dt(eng.soumis_le) : '') + ' : en attente de validation par l\'acheteur. Saisie verrouillée.</div>';
   else if (st === 'rejete') bn = `<div class="banner err">Engagement <b>rejeté</b> — motif : ${esc(eng.motif_rejet || 'non précisé')}.${ro ? '' : ' Corrigez la saisie puis soumettez-le à nouveau.'}${closedNote}</div>`;
   else if (!o) bn = `<div class="banner ${ME.isAdmin ? 'warn' : 'err'}">Campagne fermée${c.date_fin ? ' (fin le ' + c.date_fin + ')' : ''} : ${ME.isAdmin ? 'modification réservée à l\'administrateur.' : 'saisie impossible.'}</div>`;
+  else if (ME.isDirecteur) bn = '<div class="banner warn">Consultation (directeur) : ' + (st === 'non_commence' ? 'aucune saisie pour ce rayon dans votre magasin.' : 'saisie en cours, rien à valider de votre côté.') + '</div>';
   else if (ro) bn = '<div class="banner warn">' + (st === 'non_commence' ? 'Aucune saisie pour ce magasin sur cette campagne.' : 'Brouillon en cours de saisie par le magasin : rien à valider pour le moment.') + '</div>';
   else bn = (eng?.motif_reouverture ? `<div class="banner err">Engagement rouvert par l'administrateur — motif : ${esc(eng.motif_reouverture)}.</div>` : '')
     + `<div class="banner warn">Saisissez le nombre de <b>colis</b> par article${c.date_fin ? ' avant le ' + c.date_fin : ''}. N'oubliez pas d'enregistrer puis de <b>soumettre pour validation</b>.</div>`;
@@ -92,8 +99,10 @@ function render() {
       value="${vals[a.id] || ''}" onchange="setV('${a.id}',this)"></td>
     <td class="n" id="qt-${a.id}">${vals[a.id] ? nf(vals[a.id] * a.colisage) : ''}</td>
     <td class="n hide-sm" id="vl-${a.id}">${vals[a.id] && a.pa_ht ? nf(vals[a.id] * a.colisage * a.pa_ht, 2) : ''}</td>${pvCells(a)}</tr>`;
-  $('body').innerHTML = groupRows(list.slice(0, 300), rowOf) +
-    (list.length > 300 ? '<tr><td colspan="9" class="muted">300 premières lignes affichées — utilisez la recherche ou le filtre UB.</td></tr>' : '');
+  const lim = un ? 600 : 300;   // un univers = 500 articles au maximum : affiché en entier
+  $('body').innerHTML = groupRows(list.slice(0, lim), rowOf) +
+    (list.length > lim ? `<tr><td colspan="14" class="muted">${lim} premières lignes affichées — choisissez un univers (onglets ci-dessus), ou utilisez la recherche / le filtre UB.</td></tr>` : '');
+  renderTabs();
   totals();
 }
 /* Univers (sql/22) : une ligne de titre par univers, avec son avancement (articles saisis, colis, valeur) */
@@ -106,7 +115,25 @@ function groupRows(list, rowOf) {
   return keys.map((k, i) => `<tr class="univ-h"><td colspan="14"><b>${esc(k || 'Sans univers')}</b> <span class="muted" id="uh-${i}" data-k="${esc(k)}"></span></td></tr>`
     + list.filter(a => univKey(a) === k).map(rowOf).join('')).join('');
 }
+function univStats(k) {
+  let n = 0, tot = 0, col = 0, val = 0;
+  arts.forEach(a => { if (univKey(a) !== k) return; tot++; const v = vals[a.id]; if (v) { n++; col += v; val += v * a.colisage * (a.pa_ht || 0); } });
+  return { n, tot, col, val };
+}
+function renderTabs() {   // un onglet par univers (12 au maximum), avec l'avancement n / total
+  const el = $('univ-tabs'); if (el.classList.contains('hide')) return;
+  const un = $('f-univ').value, keys = [...new Set(arts.map(univKey))];
+  el.innerHTML = `<button class="utab ${un === '' ? 'on' : ''}" data-u="">Tous <small id="ut-all"></small></button>`
+    + keys.map(k => `<button class="utab ${(k || '__none') === un ? 'on' : ''}" data-u="${esc(k || '__none')}">${esc(k || 'Sans univers')} <small data-k="${esc(k)}"></small></button>`).join('');
+  el.querySelectorAll('.utab').forEach(b => b.onclick = () => { $('f-univ').value = b.dataset.u; render(); });
+  refreshTabs();
+}
+function refreshTabs() {
+  document.querySelectorAll('#univ-tabs small[data-k]').forEach(s => { const t = univStats(s.dataset.k); s.textContent = t.n + '/' + t.tot; });
+  const all = $('ut-all'); if (all) all.textContent = arts.filter(a => vals[a.id]).length + '/' + arts.length;
+}
 function updUniv() {
+  refreshTabs();
   document.querySelectorAll('[id^="uh-"]').forEach(el => {
     const k = el.dataset.k; let n = 0, tot = 0, col = 0, val = 0;
     arts.forEach(a => { if (univKey(a) !== k) return; tot++; const v = vals[a.id]; if (v) { n++; col += v; val += v * a.colisage * (a.pa_ht || 0); } });

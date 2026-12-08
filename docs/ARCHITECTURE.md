@@ -19,10 +19,18 @@ Application **statique** (HTML + JavaScript, sans build) publiée sur GitHub Pag
 - `sw.js` : service worker (cache `file-engagement-vN`, à incrémenter à chaque livraison) ; `manifest.json` : PWA.
 
 ## Rôles et sécurité
-`profiles.role` : `admin`, `controleur`, `directeur`, `acheteur` (lecture globale), `magasin` (son magasin uniquement). La sécurité réelle est côté base : RLS + triggers de verrouillage (`trg_engagement_verrou`, `trg_ligne_verrou`, **à ne jamais affaiblir**). Le code client ne fait que masquer les actions. Détail : `RLS_AUDIT.md`.
+`profiles.role` et `profiles.rayon_id` (sql/24) :
+| Rôle | Campagnes visibles | Données visibles | Droits |
+|---|---|---|---|
+| `admin` | toutes | tous les magasins | tout |
+| `acheteur` | toutes | tous les magasins | lecture + valider / rejeter les engagements soumis |
+| `controleur` | toutes | tous les magasins | lecture seule |
+| `directeur` (de magasin) | **toutes** (tous les rayons) | **son magasin uniquement** | lecture seule |
+| compte magasin = **manager de rayon** (`consultation` / `magasin`) | **celles de son rayon uniquement** (`profiles.rayon_id` = `campagnes.rayon_id`) | son magasin | saisie, enregistrement, soumission. **Sans rayon renseigné : aucune campagne** |
+La sécurité réelle est côté base : RLS + triggers de verrouillage (`trg_engagement_verrou`, `trg_ligne_verrou`, **à ne jamais affaiblir**) ; le frontend ne fait que masquer.
 
 ## Base de données — scripts dans `sql/` (ordre d'exécution)
-`10_campagnes` → `11_images_articles` → `12_regions_rayons` → `13_reouverture_motif` → `14_transfert_budget` → `15_propager_images` → `16_validations_rls` (module Budgets) → `17_fournisseurs_articles` ; `90_audit_rls` = audit en lecture seule. Toujours : sauvegarde, test en recette, puis production.
+`10_campagnes` → `11_images_articles` → `12_regions_rayons` → `13_reouverture_motif` → `14_transfert_budget` → `15_propager_images` → `16_validations_rls` (module Budgets) → `17_fournisseurs_articles` → `18` à `24` (cycle de vie, RLS, rayon et univers des campagnes, PV et marges, accès par rayon / magasin) ; `90_audit_rls` = audit en lecture seule. Toujours : sauvegarde, test en recette, puis production.
 
 ## Flux principaux
 1. L'admin crée une campagne et importe les articles (modèle Excel RDC 2027) → `campagne_articles`.

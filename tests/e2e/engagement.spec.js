@@ -92,13 +92,41 @@ test('campagne ancienne sans rayon : le rayon est demandé à la validation (rep
   await expect.poll(() => calls.find(c => c.rpc === 'transferer_engagement_budget')?.body).toEqual({ p_engagement_id: 'e4', p_rayon_id: '2' });
 });
 
-test('directeur et contrôleur : pas d\'écran de validation (redirigés vers le consolidé, lecture seule)', async ({ page }) => {
-  for (const role of ['directeur', 'controleur']) {
-    await setup(page, { role, data: soumis() });
-    await page.goto('/engagement.html'); await expect(page).toHaveURL(/consolide\.html/);
-    await expect(page.locator('#b-suivi tr').first()).toBeVisible();
-    await expect(page.locator('#b-suivi button')).toHaveCount(0); await expect(page.locator('#b-suivi a')).toHaveCount(0);
-  }
+test('contrôleur : pas d\'écran de validation (redirigé vers le consolidé, lecture seule)', async ({ page }) => {
+  await setup(page, { role: 'controleur', data: soumis() });
+  await page.goto('/engagement.html'); await expect(page).toHaveURL(/consolide\.html/);
+  await expect(page.locator('#b-suivi tr').first()).toBeVisible();
+  await expect(page.locator('#b-suivi button')).toHaveCount(0); await expect(page.locator('#b-suivi a')).toHaveCount(0);
+});
+
+test('directeur : consulte les engagements de SON magasin, en lecture seule (aucune saisie, aucun bouton d\'action)', async ({ page }) => {
+  await setup(page, { role: 'directeur', data: soumis() });
+  await page.goto('/engagement.html'); await expect(page).toHaveURL(/engagement\.html/);
+  await expect(page.locator('input.q').first()).toBeDisabled();
+  for (const b of ['#b-save', '#b-valid', '#b-approve', '#b-reject', '#b-reopen']) await expect(page.locator(b)).toBeHidden();
+  await expect(page.locator('#banner')).toContainText('Consultation (directeur)');
+  await expect(page.locator('#s-mag')).toBeHidden();   // pas de choix de magasin : le sien uniquement
+});
+
+test('manager de rayon : sans rayon ou sans campagne de son rayon, message clair (accès refusé par défaut)', async ({ page }) => {
+  const mag = rayon_id => ({ id: 'u-mag', role: 'magasin', nom: 'TARABET', prenom: 'Mohamed', magasin_id: 'm2', rayon_id, magasin: { id: 'm2', nom: 'Marjane Tanger 09', code: 'TNG09' } });
+  await setup(page, { role: 'magasin', data: { campagnes: [], profiles: [mag(null)] } });
+  await page.goto('/engagement.html'); await expect(page.locator('#banner')).toContainText('aucun rayon');
+  await setup(page, { role: 'magasin', data: { campagnes: [], profiles: [mag(2)] } });
+  await page.goto('/engagement.html'); await expect(page.locator('#banner')).toContainText('pour votre rayon');
+});
+
+test('grosse campagne : onglets par univers, un univers à la fois, 500 articles affichés en entier (12 univers max)', async ({ page }) => {
+  const arts = []; const noms = Array.from({ length: 12 }, (_, i) => 'Univers ' + (i + 1));
+  noms.forEach((u, k) => { for (let i = 0; i < (k === 0 ? 500 : 20); i++) arts.push({ id: 'g' + k + '_' + i, campagne_id: 'c1', cle: 'K' + k + '_' + i, gencode: 'K' + k + '_' + i, code_interne: 'C', designation: 'ART ' + k + '-' + i, ub: 'UB', colisage: 6, pa_ht: 2, actif: true, ordre: arts.length, rayon_id: 1, univers: u }); });
+  await setup(page, { role: 'magasin', data: { campagne_articles: arts, campagne_engagements: [], campagne_lignes: [] } });
+  await page.goto('/engagement.html');
+  await expect(page.locator('.utab')).toHaveCount(13);                       // Tous + 12 univers
+  await expect(page.locator('.utab.on')).toContainText('Univers 1');        // > 300 articles : premier univers par défaut
+  await expect(page.locator('input.q')).toHaveCount(500);                    // 500 articles affichés en entier, sans « 300 premières lignes »
+  await expect(page.locator('#body')).not.toContainText('premières lignes');
+  await page.click('.utab:has-text("Univers 12")'); await expect(page.locator('input.q')).toHaveCount(20);
+  await page.click('.utab:has-text("Tous")'); await expect(page.locator('#body')).toContainText('300 premières lignes');
 });
 
 test('réouverture : réservée à l\'admin, motif obligatoire transmis au serveur (T2.5)', async ({ page }) => {
@@ -127,7 +155,7 @@ test('univers : les articles sont regroupés par univers, avec avancement par un
   await qty(page, 0).fill('2'); await qty(page, 0).dispatchEvent('change');
   await expect(heads.nth(0)).toContainText('1 / 3 saisis'); await expect(heads.nth(0)).toContainText('2 colis');
   await expect(heads.nth(1)).toContainText('0 / 3 saisis');
-  await page.selectOption('#f-univ', 'Salon et séjour');
+  await page.click('.utab:has-text("Salon et séjour")');
   await expect(page.locator('tr.univ-h')).toHaveCount(1); await expect(page.locator('input.q')).toHaveCount(3);
 });
 

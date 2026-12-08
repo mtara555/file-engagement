@@ -108,3 +108,32 @@ test('fiche article : PV, %MGE, PV PROMO, N %MGE saisis à la main et enregistr�
   await page.evaluate(() => saveArt());
   await expect.poll(() => calls.find(c => c.method === 'PATCH' && c.table === 'campagne_articles' && 'pv' in (c.body || {}))?.body).toMatchObject({ pv: 149.9, mge: 32.5, pv_promo: 129.9, mge_nette: 18 });
 });
+
+test('limites métier : 12 univers par campagne et 500 articles par univers (v2.18.0)', async ({ page }) => {
+  const { calls } = await setup(page, { role: 'admin' });
+  await page.goto('/campagnes.html'); await expect(page.locator('#camp-body tr')).toHaveCount(1); await page.evaluate(() => selCamp('c1'));
+  page.on('dialog', d => d.accept());
+  const art = i => ({ cle: 'N' + i, gencode: 'N' + i, code_interne: null, designation: 'NEW ' + i, dep: null, ub: null, etat: null, colisage: 1, pa_ht: 1, ordre: i, fou_nom: null });
+  // 501 articles dans un univers : refusé
+  await page.evaluate(a => { pending = { sheet: 'S', blocks: [], articles: a }; $('imp-univ').value = 'Univers X'; confirmImport(); }, Array.from({ length: 501 }, (_, i) => art(i)));
+  await expect(page.locator('#toast')).toContainText('Maximum 500 articles par univers');
+  // 500 articles : accepté
+  await page.evaluate(a => { pending = { sheet: 'S', blocks: [], articles: a }; $('imp-univ').value = 'Univers X'; confirmImport(); }, Array.from({ length: 500 }, (_, i) => art(i)));
+  await expect.poll(() => calls.filter(c => c.method === 'POST' && c.table === 'campagne_articles').length).toBeGreaterThan(0);
+  // 13e univers : refusé (la campagne en compte déjà 2 : bureau, salon ; on simule 11 autres)
+  await page.evaluate(() => { for (let i = 0; i < 10; i++) arts.push({ id: 'z' + i, cle: 'Z' + i, univers: 'Autre ' + i, actif: true }); });
+  await page.evaluate(a => { pending = { sheet: 'S', blocks: [], articles: a }; $('imp-univ').value = 'Univers de trop'; confirmImport(); }, [art(9999)]);
+  await expect(page.locator('#toast')).toContainText('Maximum 12 univers');
+});
+
+test('utilisateurs : rayon du compte (manager de rayon) enregistré avec le profil (v2.18.0)', async ({ page }) => {
+  const { calls } = await setup(page, { role: 'admin', data: { profiles: [{ id: 'u-admin', role: 'admin', nom: 'ADMIN', prenom: 'Test', email: 'a@t.ma', magasin_id: null, magasin: null, actif: true },
+    { id: 'u-mag', role: 'consultation', nom: 'MGR', prenom: 'Rayon', email: 'm@t.ma', magasin_id: 'm2', rayon_id: null, actif: true }] } });
+  await page.goto('/dashboard.html');
+  await page.evaluate(() => loadUsers()); await expect.poll(() => page.evaluate(() => rayonOk && allUsers.length)).toBe(2);
+  await page.evaluate(() => openModalUser('u-mag'));
+  await expect(page.locator('#u-rayon-row')).toBeVisible();
+  await expect(page.locator('#u-rayon option')).toHaveCount(3); await expect(page.locator('#u-rayon')).toContainText('Papeterie'); await expect(page.locator('#u-rayon')).toContainText('Jouets');
+  await page.selectOption('#u-rayon', '2'); await page.evaluate(() => saveUser());
+  await expect.poll(() => calls.find(c => c.method === 'PATCH' && c.table === 'profiles')?.body).toMatchObject({ role: 'consultation', magasin_id: 'm2', rayon_id: '2' });
+});

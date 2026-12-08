@@ -92,8 +92,19 @@ test('import du modèle MODELE_IMPORTATION_ENGAGEMENT.xlsx : colonnes UB/REF/GEN
   await expect.poll(() => calls.some(c => c.method === 'POST' && c.table === 'campagne_articles')).toBeTruthy();
   const rows = calls.find(c => c.method === 'POST' && c.table === 'campagne_articles').body;
   expect(rows).toHaveLength(3);
-  expect(rows[0]).toMatchObject({ cle: '3665257809991', gencode: '3665257809991', code_interne: 'REF1', designation: 'BUREAU ANGLE', dep: 'DEP1', ub: 'BUREAU', colisage: 6, pa_ht: 12.5, univers: 'Univers bureau', rayon_id: 1 });
-  expect(rows[1]).toMatchObject({ cle: 'CIREF2', gencode: null, code_interne: 'REF2', colisage: 2, pa_ht: 40 });
+  expect(rows[0]).toMatchObject({ cle: '3665257809991', gencode: '3665257809991', code_interne: 'REF1', designation: 'BUREAU ANGLE', dep: 'DEP1', ub: 'BUREAU', colisage: 6, pa_ht: 12.5, univers: 'Univers bureau', rayon_id: 1, pv: 99, mge: 30, pv_promo: 89, mge_nette: 20 });   // 0,3 -> 30 % ; 0,2 -> 20 %
+  expect(rows[1]).toMatchObject({ cle: 'CIREF2', gencode: null, code_interne: 'REF2', colisage: 2, pa_ht: 40, pv: 120, mge: 30, pv_promo: null, mge_nette: null });
   expect(rows[2].cle).toMatch(/^3665257809991#/); expect(rows[2].colisage).toBe(1);   // doublon de gencode conservé, PCB 0 -> 1
   expect(rows.some(r => 'fou_nom' in r)).toBeFalsy();
+});
+
+test('fiche article : PV, %MGE, PV PROMO, N %MGE saisis à la main et enregistrés (v2.17.0)', async ({ page }) => {
+  const { calls } = await setup(page, { role: 'admin' });
+  await page.goto('/campagnes.html'); await expect(page.locator('#camp-body tr')).toHaveCount(1); await page.evaluate(() => selCamp('c1'));
+  await expect(page.locator('#art-body tr').first()).toContainText('100,00');   // PV affiché dans la liste
+  await page.evaluate(() => openArt('a0'));
+  await expect(page.locator('#a-pv')).toHaveValue('100'); await expect(page.locator('#a-mge')).toHaveValue('30'); await expect(page.locator('#a-nmge')).toHaveValue('20.5');
+  await page.fill('#a-pv', '149.9'); await page.fill('#a-mge', '32.5'); await page.fill('#a-pvp', '129.9'); await page.fill('#a-nmge', '18');
+  await page.evaluate(() => saveArt());
+  await expect.poll(() => calls.find(c => c.method === 'PATCH' && c.table === 'campagne_articles' && 'pv' in (c.body || {}))?.body).toMatchObject({ pv: 149.9, mge: 32.5, pv_promo: 129.9, mge_nette: 18 });
 });

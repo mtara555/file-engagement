@@ -9,6 +9,9 @@ let ME = null; // profil courant
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf = (n, d = 0) => (Number(n) || 0).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
 const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+/* PV / marges (v2.17.0) : prix à 2 décimales, marges en % à 1 décimale, « — » si absent */
+const fmtPx = v => v == null || v === '' ? '—' : nf(v, 2);
+const fmtPct = v => v == null || v === '' ? '—' : nf(v, 1) + ' %';
 const today = () => new Date(new Date().toLocaleString('en-US', { timeZone: 'Africa/Casablanca' })).toISOString().slice(0, 10);
 
 function toast(msg, type = '') {
@@ -218,7 +221,7 @@ async function parseRDC(file) {
 }
 /* Modèle d'importation d'une maquette d'engagement (MODELE_IMPORTATION_ENGAGEMENT.xlsx) :
    UB | PHOTO | REF | GENCODE | DEP/BOMBE | FOURNISSEURS | DESIGNATION | PCB | PA HT | PV | %MGE | PV PROMO | N %MGE S/PVP
-   PCB = colisage ; REF = code interne ; la photo n'est pas lue (images : écran « Images en lot » ou reprise d'une autre campagne). */
+   PCB = colisage ; REF = code interne ; PV, %MGE, PV PROMO, N %MGE sont conservés (marges en %, 0,35 lu comme 35 %) ; la photo n'est pas lue (images : écran « Images en lot » ou reprise d'une autre campagne). */
 async function parseModele(file) {
     const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
     const num = v => { if (v == null || v === '') return NaN; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(/\s/g, '').replace(',', '.')); return n; };
@@ -227,7 +230,8 @@ async function parseModele(file) {
         const h = rows.findIndex(r => r.some(c => norm(c) === 'DESIGNATION') && r.some(c => norm(c) === 'PCB') && r.some(c => ['GENCODE', 'REF'].includes(norm(c))));
         if (h < 0) continue;
         const head = rows[h].map(norm), at = n => head.indexOf(n), start = p => head.findIndex(x => x.startsWith(p));
-        const C = { ub: at('UB'), ref: at('REF'), g: at('GENCODE'), dep: start('DEP'), fou: start('FOURNISSEUR'), lib: at('DESIGNATION'), pcb: at('PCB'), pa: start('PA HT') };
+        const hc = head.map(x => x.replace(/\s/g, '')), atc = n => hc.indexOf(n);   // en-têtes comparés sans espaces (« % MGE » = « %MGE »)
+        const C = { pv: atc('PV'), mge: atc('%MGE'), pvp: atc('PVPROMO'), nmge: hc.findIndex(x => x.startsWith('N%MGE')), ub: at('UB'), ref: at('REF'), g: at('GENCODE'), dep: start('DEP'), fou: start('FOURNISSEUR'), lib: at('DESIGNATION'), pcb: at('PCB'), pa: start('PA HT') };
         const articles = [], seen = new Set(), rowOf = {};
         for (let i = h + 1; i < rows.length; i++) {
             const r = rows[i], lib = String(r[C.lib] ?? '').trim();
@@ -237,10 +241,14 @@ async function parseModele(file) {
             if (!g && !ref) continue;
             let cle = g || 'CI' + ref; if (seen.has(cle)) cle += '#' + i; seen.add(cle);
             const pcb = parseInt(num(r[C.pcb])), pa = num(r[C.pa]);
+            const dec = v => { const n = num(v); return isFinite(n) ? Math.round(n * 10000) / 10000 : null; };
+            const pc = v => { const n = num(v); return isFinite(n) ? Math.round((Math.abs(n) <= 1 ? n * 100 : n) * 100) / 100 : null; };   // 0,35 (cellule en %) ou 35 -> 35
             articles.push({ cle, gencode: g, gencode_2026: null, code_interne: ref, designation: lib,
                 dep: C.dep >= 0 && r[C.dep] ? String(r[C.dep]).trim().toUpperCase() : null, ub: C.ub >= 0 && r[C.ub] ? String(r[C.ub]).replace(/\s+/g, ' ').trim() : null,
                 etat: null, colisage: pcb > 0 ? pcb : 1, pa_ht: isFinite(pa) ? pa : null, commentaire: null, ordre: i,
-                fou_nom: C.fou >= 0 && r[C.fou] ? String(r[C.fou]).trim() : null });
+                fou_nom: C.fou >= 0 && r[C.fou] ? String(r[C.fou]).trim() : null,
+                ...(C.pv >= 0 ? { pv: dec(r[C.pv]) } : {}), ...(C.mge >= 0 ? { mge: pc(r[C.mge]) } : {}),
+                ...(C.pvp >= 0 ? { pv_promo: dec(r[C.pvp]) } : {}), ...(C.nmge >= 0 ? { mge_nette: pc(r[C.nmge]) } : {}) });
             rowOf[cle] = i;
         }
         return { sheet, articles, blocks: [], rows, rowOf, format: 'modele' };

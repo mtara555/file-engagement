@@ -22,7 +22,7 @@
     <div class="tablewrap"><table><thead><tr><th>Magasin</th><th>Statut</th><th class="n">Articles saisis</th><th class="n">Colis</th><th class="n">Valeur DH</th><th>Avancement</th><th>Validé le</th><th></th></tr></thead><tbody id="b-suivi"></tbody></table></div></div>
   <div class="card hide" id="p-art">
     <div class="row"><input id="q" class="grow" placeholder="Rechercher article…" oninput="render()"><select id="f-ub" onchange="render()"><option value="">Toutes UB</option></select></div>
-    <div class="tablewrap"><table><thead><tr><th>EAN</th><th>Désignation</th><th class="univ-col hide">Univers</th><th>UB</th><th class="n">Magasins</th><th class="n">Colis</th><th class="n">Quantité</th><th class="n">Valeur DH</th></tr></thead><tbody id="b-art"></tbody></table></div></div>
+    <div class="tablewrap"><table><thead><tr><th>EAN</th><th>Désignation</th><th class="univ-col hide">Univers</th><th>UB</th><th class="n pv-col hide">PV</th><th class="n pv-col hide">%MGE</th><th class="n pv-col hide">PV PROMO</th><th class="n pv-col hide">N %MGE</th><th class="n">Magasins</th><th class="n">Colis</th><th class="n">Quantité</th><th class="n">Valeur DH</th></tr></thead><tbody id="b-art"></tbody></table></div></div>
   <div class="card hide" id="p-graph">
     <div class="gr"><div><h4>Statut des magasins</h4><canvas id="c-st"></canvas></div><div><h4>Valeur d'achat par magasin (DH)</h4><canvas id="c-mag"></canvas></div>
       <div><h4>Top 10 articles (valeur, DH)</h4><canvas id="c-art"></canvas></div><div><h4>Valeur par univers (DH)</h4><canvas id="c-univ"></canvas></div></div>

@@ -1,3 +1,4 @@
+let pvOk = false;    // colonnes campagne_articles.pv / mge / pv_promo / mge_nette (sql/23_prix_vente_marges.sql)
 let univOk = false;  // colonne campagne_articles.univers disponible (sql/22_univers_articles.sql)
 let rayOk = false;   // colonne campagnes.rayon_id disponible (sql/21_rayon_campagne.sql)
 let camps = [], cur = null, arts = [], editCamp = null, editArt = null, pending = null;
@@ -19,6 +20,8 @@ async function loadCamps() {
   document.querySelectorAll('.rayc-ui').forEach(el => el.classList.toggle('hide', !rayOk));
   univOk = !(await db.from('campagne_articles').select('univers').limit(1)).error;
   document.querySelectorAll('.univ-ui').forEach(el => el.classList.toggle('hide', !univOk));
+  pvOk = !(await db.from('campagne_articles').select('pv,mge,pv_promo,mge_nette').limit(1)).error;
+  document.querySelectorAll('.pv-ui').forEach(el => el.classList.toggle('hide', !pvOk));
   const nbArt = {};
   for (const x of camps) { const { count } = await db.from('campagne_articles').select('id', { count: 'exact', head: true }).eq('campagne_id', x.id); nbArt[x.id] = count || 0; }
   const nbEng = {}; (e || []).forEach(x => { if (x.statut === 'engage') nbEng[x.campagne_id] = (nbEng[x.campagne_id] || 0) + 1; });
@@ -118,8 +121,9 @@ function renderArts() {
     <td><input type="checkbox" ${a.actif ? 'checked' : ''} onchange="toggleArt('${a.id}',this.checked)"></td>
     <td>${a.image_url ? `<img class="thumb" loading="lazy" src="${esc(a.image_url)}" onclick="openArt('${a.id}')">` : `<span class="noimg" style="cursor:pointer" onclick="openArt('${a.id}')">+</span>`}</td><td>${esc(a.gencode)}</td><td>${esc(a.code_interne)}</td><td>${esc(a.designation)}</td><td class="univ-ui ${univOk ? '' : 'hide'}" style="font-size:12px">${a.univers ? esc(a.univers) : '<span class="muted">—</span>'}</td><td>${esc(a.dep)}</td><td>${esc(a.ub)}</td>
     <td>${esc(a.etat)}</td><td class="fou-ui ${fouOk ? '' : 'hide'}" style="font-size:12px">${a.fournisseur_id != null ? esc(fouNom(a.fournisseur_id)) : '<span class="muted">—</span>'}</td><td class="n">${a.colisage}</td><td class="n">${a.pa_ht == null ? '—' : nf(a.pa_ht, 4)}</td>
+    <td class="n pv-ui ${pvOk ? '' : 'hide'}">${fmtPx(a.pv)}</td><td class="n pv-ui ${pvOk ? '' : 'hide'}">${fmtPct(a.mge)}</td><td class="n pv-ui ${pvOk ? '' : 'hide'}">${fmtPx(a.pv_promo)}</td><td class="n pv-ui ${pvOk ? '' : 'hide'}">${fmtPct(a.mge_nette)}</td>
     <td><button class="btn sm ghost" onclick="openArt('${a.id}')">✎</button></td></tr>`).join('') +
-    (list.length > 400 ? `<tr><td colspan="13" class="muted">400 premières lignes affichées — affinez la recherche.</td></tr>` : '');
+    (list.length > 400 ? `<tr><td colspan="17" class="muted">400 premières lignes affichées — affinez la recherche.</td></tr>` : '');
 }
 async function toggleArt(id, v) {
   const { error } = await db.from('campagne_articles').update({ actif: v }).eq('id', id);
@@ -135,6 +139,7 @@ async function openArt(id) {
   $('a-g').value = a.gencode || ''; $('a-ci').value = a.code_interne || ''; $('a-des').value = a.designation || '';
   $('a-univ').value = a.univers || (!editArt && $('f-univ').value && $('f-univ').value !== '__none' ? $('f-univ').value : '');
   $('a-dep').value = a.dep || ''; $('a-ub').value = a.ub || ''; $('a-etat').value = a.etat || ''; $('a-cond').value = a.colisage || 1; $('a-pa').value = a.pa_ht ?? '';
+  $('a-pv').value = a.pv ?? ''; $('a-mge').value = a.mge ?? ''; $('a-pvp').value = a.pv_promo ?? ''; $('a-nmge').value = a.mge_nette ?? '';
   $('a-ray').innerHTML = '<option value="">—</option>' + rayList.filter(r => r.actif !== false || String(r.id) === String(a.rayon_id)).map(r => `<option value="${r.id}">${esc(r.libelle)}</option>`).join(''); $('a-ray').value = a.rayon_id || (!editArt && cur?.rayon_id) || '';
   await loadFou(); $('a-fou').value = a.fournisseur_id != null ? String(a.fournisseur_id) : '';
   imgFile = null; rmFlag = false; $('a-img').value = ''; showPrev(a.image_url);
@@ -153,6 +158,7 @@ async function saveArt() {
     pa_ht: $('a-pa').value === '' ? null : parseFloat($('a-pa').value) };
   if (fouOk) row.fournisseur_id = $('a-fou').value || null;
   if (univOk) row.univers = $('a-univ').value.trim() || null;
+  if (pvOk) { const nn = id => $(id).value === '' ? null : parseFloat($(id).value); row.pv = nn('a-pv'); row.mge = nn('a-mge'); row.pv_promo = nn('a-pvp'); row.mge_nette = nn('a-nmge'); }
   if (imgFile) {
     try {
       const blob = await resizeImg(imgFile); const path = `${cur.id}/${row.cle.replace(/[^A-Za-z0-9_-]/g, '_')}-${Date.now()}.jpg`;
@@ -173,7 +179,7 @@ async function importXlsx(inp) {
   try {
     pending = await parseMaquette(f);
     const nouveaux = pending.articles.filter(a => !arts.some(x => x.cle === a.cle)).length;
-    $('imp-info').innerHTML = `Onglet <b>${esc(pending.sheet)}</b> : <b>${pending.articles.length}</b> articles détectés (dont <b>${nouveaux}</b> nouveaux) pour la campagne <b>${esc(cur.code)}</b>.${pending.blocks.length ? '<br>Magasins détectés dans le fichier : ' + pending.blocks.length + '.' : ''}`;
+    $('imp-info').innerHTML = `Onglet <b>${esc(pending.sheet)}</b> : <b>${pending.articles.length}</b> articles détectés (dont <b>${nouveaux}</b> nouveaux) pour la campagne <b>${esc(cur.code)}</b>.${pending.blocks.length ? '<br>Magasins détectés dans le fichier : ' + pending.blocks.length + '.' : ''}${!pvOk && pending.articles.some(a => a.pv != null || a.mge != null || a.pv_promo != null || a.mge_nette != null) ? '<br><b>⚠ PV / marges détectés mais non enregistrés : exécutez d\'abord sql/23_prix_vente_marges.sql.</b>' : ''}`;
     if (univOk) $('imp-univ').value = $('f-univ').value && $('f-univ').value !== '__none' ? $('f-univ').value : '';   // une maquette = un univers
     $('m-imp').classList.add('on');
   } catch (e) { toast(humanError(e, 'campagnes'), 'err'); }
@@ -186,7 +192,7 @@ async function confirmImport() {
   $('imp-go').disabled = true;
   try {
     await loadFou();
-    const rows = pending.articles.map(({ fou_nom, ...a }) => ({ ...a, campagne_id: cur.id, ...(cur.rayon_id != null ? { rayon_id: cur.rayon_id } : {}), ...(univOk ? { univers: univ } : {}) }));   // une maquette = un seul rayon : celui de la campagne
+    const rows = pending.articles.map(({ fou_nom, ...a }) => (pvOk ? a : (delete a.pv, delete a.mge, delete a.pv_promo, delete a.mge_nette, a))).map(a => ({ ...a, campagne_id: cur.id, ...(cur.rayon_id != null ? { rayon_id: cur.rayon_id } : {}), ...(univOk ? { univers: univ } : {}) }));   // une maquette = un seul rayon : celui de la campagne
     for (let i = 0; i < rows.length; i += 200) {
       const { error } = await db.from('campagne_articles').upsert(rows.slice(i, i + 200), { onConflict: 'campagne_id,cle' });
       if (error) throw error;

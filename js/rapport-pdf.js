@@ -92,9 +92,10 @@ function exportPdf() {
       const ag = {}; ls.forEach(l => { const a = ag[l.article_id] ||= { n: 0, colis: 0, qte: 0, val: 0 }; a.n++; a.colis += l.colis; a.qte += l.qte; a.val += Number(l.valeur); });
       const am = Object.fromEntries(arts.map(a => [a.id, a])), ta = Object.entries(ag).sort((a, b) => b[1].val - a[1].val).slice(0, 20);
       doc.addPage(); head('Top 20 articles par valeur', 18);
-      tbl({ startY: 21, head: [['EAN / code', 'Désignation', 'Magasins', 'Colis', 'Quantité', 'Valeur DH']],
-        body: ta.map(([id, g]) => { const a = am[id] || {}; return [a.gencode || a.code_interne || '', String(a.designation || '').slice(0, 52), g.n, fmN(g.colis), fmN(g.qte), fmN(g.val, 2)]; }),
-        columnStyles: { 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } } });
+      const pvx = v => v == null ? '-' : fmN(v, 2), pcx = v => v == null ? '-' : fmN(v, 1) + ' %';   // PV et marges
+      tbl({ startY: 21, styles: { fontSize: 7, cellPadding: 1.2 }, head: [['EAN / code', 'Désignation', 'Mag.', 'Colis', 'Qté', 'Valeur DH', 'PV', '%MGE', 'PV promo', 'N %MGE']],
+        body: ta.map(([id, g]) => { const a = am[id] || {}; return [a.gencode || a.code_interne || '', String(a.designation || '').slice(0, 40), g.n, fmN(g.colis), fmN(g.qte), fmN(g.val, 2), pvx(a.pv), pcx(a.mge), pvx(a.pv_promo), pcx(a.mge_nette)]; }),
+        columnStyles: { 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right' }, 8: { halign: 'right' }, 9: { halign: 'right' } } });
 
       const N = doc.getNumberOfPages();
       for (let i = 1; i <= N; i++) { doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(130);

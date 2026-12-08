@@ -2,11 +2,21 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage sémantique.
 
+## [2.17.0] — 2026-12-07
+### PV, %MGE, PV PROMO, N %MGE S/PVP : stockés et affichés partout
+- **Stockage** : 4 nouvelles colonnes sur les articles de campagne (`pv`, `mge`, `pv_promo`, `mge_nette`) — script `sql/23_prix_vente_marges.sql` (sauvegarde avant ; à exécuter **après** le déploiement). Les marges sont stockées en **pourcentage** (35 = 35 %).
+- **Import du modèle** : les colonnes `PV`, `%MGE`, `PV PROMO`, `N %MGE S/PVP` sont lues (en-têtes reconnus sans tenir compte des espaces). Une cellule de marge en pourcentage Excel (0,35) ou saisie en nombre (35) est enregistrée dans les deux cas à 35 %. Un avertissement s'affiche si le script SQL n'est pas encore exécuté.
+- **Saisie manuelle** : 4 champs supplémentaires dans la fiche article (ajout ou modification) de « Campagnes & articles ».
+- **Affichage** : liste des articles de l'administration ; écran de saisie du magasin (4 colonnes sur ordinateur, **une ligne compacte « PV · %MGE · Promo · N %MGE » sur smartphone** sans toucher à la saisie) ; Consolidé (Totaux par article).
+- **Documents** : export Excel du magasin, export Excel du consolidé (4 colonnes en plus) et **rapport PDF** (tableau « Top 20 articles par valeur » : PV, %MGE, PV promo, N %MGE).
+- Les colonnes n'apparaissent que si la campagne contient au moins une de ces valeurs ; sans le script SQL, l'application fonctionne comme en 2.16.0.
+- Tests : 39 tests automatisés (nouveaux : import, saisie manuelle, écran et export Excel du magasin, smartphone). Cache `file-engagement-v22`.
+
 ## [2.16.0] — 2026-12-07
 ### Import du modèle de maquette d'engagement (MODELE_IMPORTATION_ENGAGEMENT.xlsx)
 - **Campagnes & articles** : l'import reconnaît le nouveau modèle, colonnes `UB | PHOTO | REF | GENCODE | DEP/BOMBE | FOURNISSEURS | DESIGNATION | PCB | PA HT | PV | %MGE | PV PROMO | N %MGE S/PVP` (détection par les en-têtes, quel que soit le nom de l'onglet). L'ancien format « RDC 2027 » reste accepté.
 - Correspondances : REF → code interne ; GENCODE → clé de l'article (à défaut `CI` + REF) ; PCB → colisage (0 ou vide → 1) ; PA HT → prix d'achat (virgule décimale acceptée) ; DEP/BOMBE → DEP ; FOURNISSEURS → fournisseur (rattachement par le nom, comme avant) ; UB → sous-famille. Les lignes sans code et les lignes TOTAL sont ignorées ; un gencode en doublon est conservé.
-- **Non importés pour l'instant** : PHOTO (les images se gèrent par « Images en lot » ou sont reprises d'une autre campagne), PV, %MGE, PV PROMO, N %MGE S/PVP.
+- **Non importée** : PHOTO (les images se gèrent par « Images en lot » ou sont reprises d'une autre campagne). PV, %MGE, PV PROMO et N %MGE S/PVP sont importés à partir de la 2.17.0.
 - Le fichier modèle est conservé dans `docs/MODELE_IMPORTATION_ENGAGEMENT.xlsx`. Aucun script SQL pour cette version.
 - Tests : 36 tests automatisés (nouveau : import complet du modèle avec univers). Cache `file-engagement-v21`.
 

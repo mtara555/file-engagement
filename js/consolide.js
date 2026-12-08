@@ -1,7 +1,7 @@
 let camps = [], suiviAll = [], lignes = [], arts = [], engs = {}, magReg = {}, rayName = {}, regNom = {}, chs = {};
 (async () => {
   if (!await requireAuth('consolide.html')) return;
-  if (!ME.isGlobal) { location.href = 'engagement.html'; return; }
+  if (!ME.isGlobal && !ME.isDirecteur) { location.href = 'engagement.html'; return; }   // directeur : son magasin seulement (vue de suivi filtrée côté base)
   const { data } = await db.from('campagnes').select('*').order('created_at', { ascending: false }); camps = data || [];
   $('s-camp').innerHTML = camps.map(c => `<option value="${c.id}">${esc(c.code)} — ${esc(c.libelle)}</option>`).join('');
   if (camps.length) load(); else $('kpis').innerHTML = '<div class="banner warn">Aucune campagne.</div>';
@@ -55,8 +55,8 @@ function render() {
   const ray = $('f-ray').value, un = $('f-univ').value, rows = arts.filter(a => agg[a.id] && (!ub || a.ub === ub) && (!ray || String(a.rayon_id) === ray) && univOkA(a, un) && matchAll([a.gencode, a.code_interne, a.designation, a.ub].join(' '), $('q').value));
   const pvOnC = arts.some(a => a.pv != null || a.mge != null || a.pv_promo != null || a.mge_nette != null);
   document.querySelectorAll('.pv-col').forEach(el => el.classList.toggle('hide', !pvOnC));
-  $('b-art').innerHTML = rows.slice(0, 500).map(a => { const g = agg[a.id]; return `<tr><td>${esc(a.gencode || a.code_interne)}</td><td>${esc(a.designation)}</td><td class="univ-col ${$('f-univ').classList.contains('hide') ? 'hide' : ''}">${esc(a.univers)}</td><td>${esc(a.ub)}</td>${pvOnC ? `<td class="n">${fmtPx(a.pv)}</td><td class="n">${fmtPct(a.mge)}</td><td class="n">${fmtPx(a.pv_promo)}</td><td class="n">${fmtPct(a.mge_nette)}</td>` : ''}<td class="n">${g.n}</td><td class="n">${nf(g.colis)}</td><td class="n">${nf(g.qte)}</td><td class="n">${nf(g.val, 2)}</td></tr>`; }).join('')
-    + (rows.length > 500 ? '<tr><td colspan="12" class="muted">500 premières lignes — filtrez ou exportez.</td></tr>' : '');
+  $('b-art').innerHTML = rows.slice(0, 1000).map(a => { const g = agg[a.id]; return `<tr><td>${esc(a.gencode || a.code_interne)}</td><td>${esc(a.designation)}</td><td class="univ-col ${$('f-univ').classList.contains('hide') ? 'hide' : ''}">${esc(a.univers)}</td><td>${esc(a.ub)}</td>${pvOnC ? `<td class="n">${fmtPx(a.pv)}</td><td class="n">${fmtPct(a.mge)}</td><td class="n">${fmtPx(a.pv_promo)}</td><td class="n">${fmtPct(a.mge_nette)}</td>` : ''}<td class="n">${g.n}</td><td class="n">${nf(g.colis)}</td><td class="n">${nf(g.qte)}</td><td class="n">${nf(g.val, 2)}</td></tr>`; }).join('')
+    + (rows.length > 1000 ? '<tr><td colspan="12" class="muted">1000 premières lignes — filtrez par univers ou exportez en Excel.</td></tr>' : '');
 }
 function mk(id, cfg) { chs[id]?.destroy(); chs[id] = new Chart($(id), cfg); }
 function charts() {

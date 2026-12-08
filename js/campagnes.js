@@ -76,6 +76,16 @@ async function selCamp(id) {
   $('f-ub').innerHTML = '<option value="">Toutes sous-familles (UB)</option>' + ubs.map(u => `<option>${esc(u)}</option>`).join('');
   refreshUniv(); await loadFou(); renderArts(); $('art-card').scrollIntoView({ behavior: 'smooth' });
 }
+/* Limites métier : 12 univers par campagne, 500 articles par univers. `cles` = articles ajoutés / déplacés (exclus du décompte de l'existant) */
+function limiteUnivers(univ, cles) {
+  if (!univOk || !univ) return null;
+  const reste = arts.filter(a => !cles.has(a.cle));
+  const nbU = new Set([...reste.map(a => a.univers).filter(Boolean), univ]).size;
+  if (nbU > MAX_UNIVERS) return `Maximum ${MAX_UNIVERS} univers par campagne : « ${univ} » serait le ${nbU}e.`;
+  const nb = reste.filter(a => a.univers === univ).length + cles.size;
+  if (nb > MAX_ART_UNIVERS) return `Maximum ${MAX_ART_UNIVERS} articles par univers : « ${univ} » en aurait ${nb}.`;
+  return null;
+}
 /* Univers (sql/22) : liste des univers de la campagne pour le filtre, la saisie assistée et le récapitulatif */
 function refreshUniv() {
   const cnt = {}; arts.forEach(a => { const k = a.univers || ''; cnt[k] = (cnt[k] || 0) + 1; });
@@ -117,13 +127,14 @@ async function attribuerFou() {
 function renderArts() {
   const list = listArts();
   $('art-count').textContent = list.length + ' / ' + arts.length + ' articles';
-  $('art-body').innerHTML = list.slice(0, 400).map(a => `<tr style="${a.actif ? '' : 'opacity:.5'}">
+  const lim = $('f-univ').value ? 600 : 400;
+  $('art-body').innerHTML = list.slice(0, lim).map(a => `<tr style="${a.actif ? '' : 'opacity:.5'}">
     <td><input type="checkbox" ${a.actif ? 'checked' : ''} onchange="toggleArt('${a.id}',this.checked)"></td>
     <td>${a.image_url ? `<img class="thumb" loading="lazy" src="${esc(a.image_url)}" onclick="openArt('${a.id}')">` : `<span class="noimg" style="cursor:pointer" onclick="openArt('${a.id}')">+</span>`}</td><td>${esc(a.gencode)}</td><td>${esc(a.code_interne)}</td><td>${esc(a.designation)}</td><td class="univ-ui ${univOk ? '' : 'hide'}" style="font-size:12px">${a.univers ? esc(a.univers) : '<span class="muted">—</span>'}</td><td>${esc(a.dep)}</td><td>${esc(a.ub)}</td>
     <td>${esc(a.etat)}</td><td class="fou-ui ${fouOk ? '' : 'hide'}" style="font-size:12px">${a.fournisseur_id != null ? esc(fouNom(a.fournisseur_id)) : '<span class="muted">—</span>'}</td><td class="n">${a.colisage}</td><td class="n">${a.pa_ht == null ? '—' : nf(a.pa_ht, 4)}</td>
     <td class="n pv-ui ${pvOk ? '' : 'hide'}">${fmtPx(a.pv)}</td><td class="n pv-ui ${pvOk ? '' : 'hide'}">${fmtPct(a.mge)}</td><td class="n pv-ui ${pvOk ? '' : 'hide'}">${fmtPx(a.pv_promo)}</td><td class="n pv-ui ${pvOk ? '' : 'hide'}">${fmtPct(a.mge_nette)}</td>
     <td><button class="btn sm ghost" onclick="openArt('${a.id}')">✎</button></td></tr>`).join('') +
-    (list.length > 400 ? `<tr><td colspan="17" class="muted">400 premières lignes affichées — affinez la recherche.</td></tr>` : '');
+    (list.length > lim ? `<tr><td colspan="17" class="muted">${lim} premières lignes affichées — choisissez un univers ou affinez la recherche.</td></tr>` : '');
 }
 async function toggleArt(id, v) {
   const { error } = await db.from('campagne_articles').update({ actif: v }).eq('id', id);
@@ -157,7 +168,7 @@ async function saveArt() {
     dep: $('a-dep').value.trim() || null, ub: $('a-ub').value.trim() || null, etat: $('a-etat').value || null, rayon_id: $('a-ray').value || null, colisage: cond,
     pa_ht: $('a-pa').value === '' ? null : parseFloat($('a-pa').value) };
   if (fouOk) row.fournisseur_id = $('a-fou').value || null;
-  if (univOk) row.univers = $('a-univ').value.trim() || null;
+  if (univOk) { row.univers = $('a-univ').value.trim() || null; const lim = limiteUnivers(row.univers, new Set([row.cle])); if (lim) return toast(lim, 'err'); }
   if (pvOk) { const nn = id => $(id).value === '' ? null : parseFloat($(id).value); row.pv = nn('a-pv'); row.mge = nn('a-mge'); row.pv_promo = nn('a-pvp'); row.mge_nette = nn('a-nmge'); }
   if (imgFile) {
     try {
@@ -187,6 +198,7 @@ async function importXlsx(inp) {
 async function confirmImport() {
   const univ = univOk ? $('imp-univ').value.trim() : '';
   if (univOk && !univ) return toast('Indiquez l\'univers de cette maquette (ex. Univers bureau)', 'err');
+  const lim = limiteUnivers(univ, new Set(pending.articles.map(a => a.cle))); if (lim) return toast(lim, 'err');
   const deplaces = univOk ? pending.articles.filter(a => arts.some(x => x.cle === a.cle && x.univers && x.univers !== univ)).length : 0;
   if (deplaces && !confirm(deplaces + ' article(s) de cette maquette sont déjà dans un autre univers : ils seront déplacés vers « ' + univ + ' ». Continuer ?')) return;
   $('imp-go').disabled = true;

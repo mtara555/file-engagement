@@ -13,9 +13,13 @@ test('rôle magasin : accès à la saisie uniquement ; rôle global : redirigé 
   await page.goto('/engagement.html'); await expect(page.locator('#topbar')).toContainText('Mes engagements');
   await expect(page.locator('#topbar')).not.toContainText('Campagnes & articles');
   await expect(page.locator('#topbar')).not.toContainText('Images en lot');
-  const p2 = await page.context().newPage(); await setup(p2, { role: 'directeur' });
+  const p2 = await page.context().newPage(); await setup(p2, { role: 'controleur' });
   await p2.goto('/engagement.html'); await expect(p2).toHaveURL(/consolide\.html$/);
   await expect(p2.locator('#topbar')).toContainText('Tableau de bord');
+  const p3 = await page.context().newPage(); await setup(p3, { role: 'directeur' });   // directeur : son magasin seulement, lecture seule
+  await p3.goto('/engagement.html'); await expect(p3).toHaveURL(/engagement\.html$/);
+  await expect(p3.locator('#topbar')).toContainText('Engagements du magasin'); await expect(p3.locator('#topbar')).toContainText('Tableau de bord');
+  await expect(p3.locator('#topbar')).not.toContainText('Campagnes & articles');
 });
 
 test('le menu sépare Campagnes et Budgets (ancien) pour l\'admin', async ({ page }) => {

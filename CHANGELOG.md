@@ -2,6 +2,15 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage sémantique.
 
+## [2.18.0] — 2026-12-07
+### Accès par rayon et par magasin ; volumes (12 univers, 500 articles par univers)
+- **Manager de rayon** (compte magasin lié à un rayon) : ne voit et ne saisit que les campagnes de **son rayon**, pour **son magasin**. **Un compte magasin sans rayon ne voit aucune campagne** (message explicite à l'écran) : le rayon se renseigne dans *Budgets (ancien) › Utilisateurs › Modifier › Rayon*.
+- **Directeur** : devient un compte de **magasin en lecture seule** : consulte les campagnes de **tous les rayons**, mais uniquement les données de **son magasin** (engagements, consolidé, tableau de bord). Plus aucun droit de saisie. Le directeur n'est plus un lecteur global.
+- Acheteur, contrôleur, admin : inchangés (lecture globale ; l'acheteur valide / rejette ; l'admin gère tout).
+- **`sql/24_acces_rayon_magasin.sql`** (sauvegarde avant ; à exécuter **après** le déploiement, puis **renseigner le rayon de chaque compte magasin**) : colonne `profiles.rayon_id`, fonctions d'accès, politiques RLS recréées, vue `v_campagne_suivi` limitée au magasin du compte. Contrôles fournis en fin de script (comptes sans rayon, directeurs sans magasin).
+- **Volumes** : limites **12 univers par campagne** et **500 articles par univers** vérifiées à l'import et à la saisie d'un article ; **onglets par univers** sur l'écran de saisie (avancement n/total par onglet, un univers à la fois sur les grosses campagnes, 500 articles affichés en entier) ; consolidé jusqu'à 1000 lignes ; liste admin jusqu'à 600 lignes par univers.
+- Tests : 44 tests automatisés (nouveaux : directeur en lecture seule, manager sans rayon, onglets / 12 univers / 500 articles, limites à l'import, rayon du compte). Cache `file-engagement-v23`.
+
 ## [2.17.0] — 2026-12-07
 ### PV, %MGE, PV PROMO, N %MGE S/PVP : stockés et affichés partout
 - **Stockage** : 4 nouvelles colonnes sur les articles de campagne (`pv`, `mge`, `pv_promo`, `mge_nette`) — script `sql/23_prix_vente_marges.sql` (sauvegarde avant ; à exécuter **après** le déploiement). Les marges sont stockées en **pourcentage** (35 = 35 %).

@@ -1,7 +1,7 @@
 let camps = [], suivi = [], chs = {};
 (async () => {
   if (!await requireAuth('dashboard-campagnes.html')) return;
-  if (!ME.isGlobal) { location.href = 'engagement.html'; return; }
+  if (!ME.isGlobal && !ME.isDirecteur) { location.href = 'engagement.html'; return; }
   await load();
 })();
 

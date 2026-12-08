@@ -22,8 +22,8 @@ function makeData(over = {}) {
     magasins, campagnes: [campagne], campagne_articles: arts, campagne_engagements: engagements, campagne_lignes: lignes,
     profiles: [], campagne_budget_liens: [], campagne_journal: [], rpc: {} };
   d.profiles = [{ id: 'u-admin', role: 'admin', nom: 'ADMIN', prenom: 'Test', magasin_id: null, magasin: null },
-    { id: 'u-mag', role: 'magasin', nom: 'TARABET', prenom: 'Mohamed', magasin_id: 'm2', magasin: { id: 'm2', nom: 'Marjane Tanger 09', code: 'TNG09' } },
-    { id: 'u-dir', role: 'directeur', nom: 'DIR', prenom: 'Test', magasin_id: null, magasin: null },
+    { id: 'u-mag', role: 'magasin', nom: 'TARABET', prenom: 'Mohamed', magasin_id: 'm2', rayon_id: 1, magasin: { id: 'm2', nom: 'Marjane Tanger 09', code: 'TNG09' } },
+    { id: 'u-dir', role: 'directeur', nom: 'DIR', prenom: 'Test', magasin_id: 'm2', magasin: { id: 'm2', nom: 'Marjane Tanger 09', code: 'TNG09' } },
     { id: 'u-ach', role: 'acheteur', nom: 'ACH', prenom: 'Test', magasin_id: null, magasin: null },
     { id: 'u-ctl', role: 'controleur', nom: 'CTL', prenom: 'Test', magasin_id: null, magasin: null }];
   Object.assign(d, over); derive(d); return d;

@@ -7,10 +7,10 @@ Fonctions de rôle (toutes `security definer`, `search_path = public`) : `est_ad
 ## Politiques par table
 | Table | Lecture (select) | Écriture |
 |---|---|---|
-| `campagnes` | tout utilisateur connecté | admin (insert/update/delete) |
-| `campagne_articles` | articles actifs ; tous si lecteur global | admin |
-| `campagne_engagements` | lecteur global ou magasin concerné | insert : admin ou magasin concerné · update : admin, magasin concerné, ou validateur (statut `soumis`) · delete : admin |
-| `campagne_lignes` | lecteur global ou magasin de l'engagement | admin ou magasin de l'engagement (via l'engagement) |
+| `campagnes` | lecteurs globaux (admin, acheteur, contrôleur), directeur, ou manager dont le rayon = rayon de la campagne (sql/24) | admin (insert/update/delete) |
+| `campagne_articles` | articles actifs ; tous si lecteur global ; limités aux campagnes visibles | admin |
+| `campagne_engagements` | lecteur global ; directeur de CE magasin ; manager (son magasin + campagne de son rayon) | insert : admin ou manager (son magasin, son rayon) · update : admin, manager, ou validateur (statut `soumis`) · delete : admin |
+| `campagne_lignes` | via l'engagement visible | admin ou manager de l'engagement (son magasin, son rayon) |
 | `campagne_journal` | lecteur global | **aucune politique d'écriture et droits INSERT/UPDATE/DELETE retirés** (sql/19) : alimenté uniquement par les triggers |
 | `regions`, `rayons` | à confirmer (table antérieure aux scripts) | admin |
 | `storage.objects` (bucket `articles`) | bucket public (+ politique `articles_img_select` à ajouter, cf. CHANGELOG 2.2.0) | admin (insert/update/delete) |
@@ -30,3 +30,5 @@ Fonctions de rôle (toutes `security definer`, `search_path = public`) : `est_ad
 
 ## Règle de gouvernance
 Toute modification de politique ou de trigger : test en recette → revue → script versionné dans `sql/` → mention au CHANGELOG. Les politiques doivent rester **au moins aussi restrictives** qu'aujourd'hui.
+
+**Vue `v_campagne_suivi`** : limitée au magasin du compte (hors lecteurs globaux). Le directeur n'est plus un lecteur global depuis sql/24.

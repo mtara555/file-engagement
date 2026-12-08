@@ -540,6 +540,10 @@ body { font-family:'Segoe UI',Arial,sans-serif; background:var(--off); min-heigh
                     <label>Magasin</label>
                     <select id="u-magasin"></select>
                 </div>
+                <div class="form-row" id="u-rayon-row">
+                    <label>Rayon <span style="font-weight:400;color:var(--gray)">(manager de rayon — module Campagnes : ne verra que les campagnes de ce rayon)</span></label>
+                    <select id="u-rayon"><option value="">— Aucun —</option></select>
+                </div>
             </div>
             <div class="form-row">
                 <label>Téléphone</label>
@@ -978,6 +982,7 @@ let allUsers    = [];
 let allEngagements = [];
 let editUserId  = null;
 let desactUserId = null;
+let rayonOk = false;   // colonne profiles.rayon_id disponible (sql/24)
 
 // ── Init ───────────────────────────────────────────────────────
 (async () => {
@@ -1246,6 +1251,13 @@ async function loadUsers() {
     (mags||[]).forEach(m => {
         sel.innerHTML += `<option value="${m.id}">${m.code} — ${m.nom}</option>`;
     });
+    // Rayon du compte (sql/24_acces_rayon_magasin.sql) : champ masqué tant que le script n'est pas exécuté
+    rayonOk = !(await db.from('profiles').select('rayon_id').limit(1)).error;
+    document.getElementById('u-rayon-row').style.display = rayonOk ? '' : 'none';
+    if (rayonOk) {
+        const { data: rys } = await db.from('rayons').select('id,libelle').order('libelle');
+        document.getElementById('u-rayon').innerHTML = '<option value="">— Aucun —</option>' + (rys||[]).map(r => `<option value="${r.id}">${r.libelle}</option>`).join('');
+    }
 }
 
 function renderUsers(users) {
@@ -1314,6 +1326,7 @@ function openModalUser(userId=null) {
         document.getElementById('u-email').style.background = '';
         document.getElementById('u-role').value = 'consultation';
         document.getElementById('u-magasin').value = '';
+        document.getElementById('u-rayon').value = '';
     } else {
         const u = allUsers.find(x=>x.id===userId);
         if (!u) return;
@@ -1327,6 +1340,7 @@ function openModalUser(userId=null) {
         document.getElementById('u-email').style.background = '#F1F5F9';
         document.getElementById('u-role').value      = u.role||'consultation';
         document.getElementById('u-magasin').value   = u.magasin_id||'';
+        document.getElementById('u-rayon').value     = u.rayon_id||'';
         document.getElementById('u-telephone').value = u.telephone||'';
     }
     modal.classList.add('open');
@@ -1340,15 +1354,18 @@ async function saveUser() {
     const password  = document.getElementById('u-password').value;
     const role      = document.getElementById('u-role').value;
     const magasinId = document.getElementById('u-magasin').value || null;
+    const rayonId   = document.getElementById('u-rayon').value || null;
+    const rayonCol  = rayonOk ? { rayon_id: rayonId } : {};   // colonne profiles.rayon_id (sql/24)
     const telephone = document.getElementById('u-telephone').value.trim();
     const alertEl   = document.getElementById('modal-alert');
 
     if (!nom) { showAlert('Le nom est obligatoire.', 'error'); return; }
+    if (rayonOk && role === 'consultation' && magasinId && !rayonId && !confirm('Ce compte magasin n\'a pas de rayon : il ne verra AUCUNE campagne (module Campagnes). Enregistrer quand même ?')) return;
 
     if (editUserId) {
         // Mise à jour profil uniquement
         const { error } = await db.from('profiles').update({
-            nom, prenom, role, magasin_id: magasinId, telephone, updated_at: new Date().toISOString()
+            nom, prenom, role, magasin_id: magasinId, ...rayonCol, telephone, updated_at: new Date().toISOString()
         }).eq('id', editUserId);
 
         if (error) { showAlert('Erreur : ' + error.message, 'error'); return; }
@@ -1371,7 +1388,7 @@ async function saveUser() {
         // Mettre à jour le profil créé automatiquement
         if (data.user) {
             await db.from('profiles').update({
-                nom, prenom, role, magasin_id: magasinId, telephone
+                nom, prenom, role, magasin_id: magasinId, ...rayonCol, telephone
             }).eq('id', data.user.id);
         }
 

@@ -25,7 +25,7 @@
       <select id="f-tri" onchange="render()"><option value="">Tri : campagne</option><option value="des">Désignation A-Z</option><option value="val">Valeur saisie (décroissante)</option><option value="pa">Prix d'achat (décroissant)</option></select>
     </div>
     <div class="tablewrap"><table class="cards"><thead><tr><th></th><th>EAN</th><th>Désignation</th><th class="hide-sm">UB</th><th class="n">Colisage</th>
-      <th class="n hide-sm">PA HT (DH)</th><th class="n">Colis</th><th class="n">Quantité</th><th class="n hide-sm">Valeur (DH)</th></tr></thead><tbody id="body"></tbody></table></div>
+      <th class="n hide-sm">PA HT (DH)</th><th class="n">Colis</th><th class="n">Quantité</th><th class="n hide-sm">Valeur (DH)</th><th class="n hide-sm pv-col hide">PV (DH)</th><th class="n hide-sm pv-col hide">%MGE</th><th class="n hide-sm pv-col hide">PV PROMO</th><th class="n hide-sm pv-col hide">N %MGE</th></tr></thead><tbody id="body"></tbody></table></div>
     <div class="sumbar"><span>Articles saisis : <b id="t-nb">0</b></span><span>Colis : <b id="t-colis">0</b></span><span>Quantité : <b id="t-qte">0</b></span>
       <span>Valeur : <b id="t-val">0</b> DH</span><span id="dirty" class="dirty-flag hide" role="status"></span><span id="autosave" class="muted" style="font-size:12px" role="status"></span><span class="grow"></span>
       <button class="btn ghost" id="b-save" onclick="save()">💾 Enregistrer le brouillon</button>

@@ -17,3 +17,12 @@ test('smartphone : consolidé et dashboard sans débordement', async ({ page }) 
   await setup(page, { role: 'admin' });
   for (const p of ['consolide.html', 'dashboard-campagnes.html', 'images.html']) { await page.goto('/' + p); await page.waitForTimeout(400); expect(await noOverflow(page), p).toBeTruthy(); }
 });
+
+test('smartphone : PV et marges sur une ligne compacte, sans débordement ni décalage de la saisie (v2.17.0)', async ({ page }) => {
+  await setup(page, { role: 'magasin' });
+  await page.goto('/engagement.html'); await expect(page.locator('input.q')).toHaveCount(6);
+  const compact = page.locator('td.pv-m').first();
+  await expect(compact).toBeVisible(); await expect(compact).toContainText('PV 100,00'); await expect(compact).toContainText('%MGE 30,0 %');
+  await expect(page.locator('input.q').first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBeTruthy();
+});

@@ -53,8 +53,10 @@ function render() {
   const agg = {}; ls.forEach(l => { const a = agg[l.article_id] ||= { n: 0, colis: 0, qte: 0, val: 0 }; a.n++; a.colis += l.colis; a.qte += l.qte; a.val += Number(l.valeur); });
   const ub = $('f-ub').value;
   const ray = $('f-ray').value, un = $('f-univ').value, rows = arts.filter(a => agg[a.id] && (!ub || a.ub === ub) && (!ray || String(a.rayon_id) === ray) && univOkA(a, un) && matchAll([a.gencode, a.code_interne, a.designation, a.ub].join(' '), $('q').value));
-  $('b-art').innerHTML = rows.slice(0, 500).map(a => { const g = agg[a.id]; return `<tr><td>${esc(a.gencode || a.code_interne)}</td><td>${esc(a.designation)}</td><td class="univ-col ${$('f-univ').classList.contains('hide') ? 'hide' : ''}">${esc(a.univers)}</td><td>${esc(a.ub)}</td><td class="n">${g.n}</td><td class="n">${nf(g.colis)}</td><td class="n">${nf(g.qte)}</td><td class="n">${nf(g.val, 2)}</td></tr>`; }).join('')
-    + (rows.length > 500 ? '<tr><td colspan="8" class="muted">500 premières lignes — filtrez ou exportez.</td></tr>' : '');
+  const pvOnC = arts.some(a => a.pv != null || a.mge != null || a.pv_promo != null || a.mge_nette != null);
+  document.querySelectorAll('.pv-col').forEach(el => el.classList.toggle('hide', !pvOnC));
+  $('b-art').innerHTML = rows.slice(0, 500).map(a => { const g = agg[a.id]; return `<tr><td>${esc(a.gencode || a.code_interne)}</td><td>${esc(a.designation)}</td><td class="univ-col ${$('f-univ').classList.contains('hide') ? 'hide' : ''}">${esc(a.univers)}</td><td>${esc(a.ub)}</td>${pvOnC ? `<td class="n">${fmtPx(a.pv)}</td><td class="n">${fmtPct(a.mge)}</td><td class="n">${fmtPx(a.pv_promo)}</td><td class="n">${fmtPct(a.mge_nette)}</td>` : ''}<td class="n">${g.n}</td><td class="n">${nf(g.colis)}</td><td class="n">${nf(g.qte)}</td><td class="n">${nf(g.val, 2)}</td></tr>`; }).join('')
+    + (rows.length > 500 ? '<tr><td colspan="12" class="muted">500 premières lignes — filtrez ou exportez.</td></tr>' : '');
 }
 function mk(id, cfg) { chs[id]?.destroy(); chs[id] = new Chart($(id), cfg); }
 function charts() {
@@ -92,13 +94,13 @@ function exportConso() {
   const c = camps.find(x => x.id === $('s-camp').value), ls = lignes.filter(okL), suivi = suiviAll.filter(s => regOk(s.magasin_id)), ray = $('f-ray').value, un = $('f-univ').value;
   const mags = suivi.map(s => ({ id: s.magasin_id, nom: s.nom })); const cell = {};
   ls.forEach(l => { cell[l.article_id + '|' + l.magasin_id] = l.colis; });
-  const head = ['GENCODE', 'CODE INTERNE', 'LIBELLE ARTICLES', 'DEP', 'UB', 'UNIVERS', 'ETAT', 'COLISAGE', 'PA HT (DH)', ...mags.map(m => m.nom), 'TOTAL COLIS', 'TOTAL QTE', 'TOTAL VAL ACHAT (DH)'];
+  const head = ['GENCODE', 'CODE INTERNE', 'LIBELLE ARTICLES', 'DEP', 'UB', 'UNIVERS', 'ETAT', 'COLISAGE', 'PA HT (DH)', 'PV (DH)', '%MGE', 'PV PROMO (DH)', 'N %MGE S/PVP', ...mags.map(m => m.nom), 'TOTAL COLIS', 'TOTAL QTE', 'TOTAL VAL ACHAT (DH)'];
   const m1 = [head];
   for (const a of arts) {
     if (ray && String(a.rayon_id) !== ray) continue;
     if (!univOkA(a, un)) continue;
     const v = mags.map(m => cell[a.id + '|' + m.id] || ''); const t = v.reduce((s, x) => s + (x || 0), 0); if (!t) continue;
-    m1.push([a.gencode, a.code_interne, a.designation, a.dep, a.ub, a.univers || '', a.etat, a.colisage, a.pa_ht, ...v, t, t * a.colisage, +(t * a.colisage * (a.pa_ht || 0)).toFixed(2)]);
+    m1.push([a.gencode, a.code_interne, a.designation, a.dep, a.ub, a.univers || '', a.etat, a.colisage, a.pa_ht, a.pv ?? '', a.mge ?? '', a.pv_promo ?? '', a.mge_nette ?? '', ...v, t, t * a.colisage, +(t * a.colisage * (a.pa_ht || 0)).toFixed(2)]);
   }
   const m2 = [['Magasin', 'Code', 'Statut', 'Articles saisis', 'Articles campagne', 'Colis', 'Valeur DH', 'Validé le'],
     ...suivi.map(s => [s.nom, s.code, s.statut, s.nb_saisis, s.nb_articles, s.total_colis, +Number(s.valeur).toFixed(2), s.engage_le ? s.engage_le.slice(0, 10) : ''])];

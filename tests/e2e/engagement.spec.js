@@ -130,3 +130,21 @@ test('univers : les articles sont regroupés par univers, avec avancement par un
   await page.selectOption('#f-univ', 'Salon et séjour');
   await expect(page.locator('tr.univ-h')).toHaveCount(1); await expect(page.locator('input.q')).toHaveCount(3);
 });
+
+test('PV, %MGE, PV PROMO, N %MGE : affichés sur l\'écran de saisie et dans l\'export Excel (v2.17.0)', async ({ page }) => {
+  await setup(page, { role: 'magasin' });
+  await page.goto('/engagement.html'); await expect(page.locator('input.q')).toHaveCount(6);
+  const heads = page.locator('thead th');
+  await expect(heads.filter({ hasText: 'PV (DH)' })).toBeVisible(); await expect(heads.filter({ hasText: '%MGE' }).first()).toBeVisible();
+  const row = page.locator('#body tr', { has: page.locator('input.q') }).first();
+  await expect(row).toContainText('100,00'); await expect(row).toContainText('30,0 %'); await expect(row).toContainText('20,5 %');
+  const row1 = page.locator('#body tr', { has: page.locator('input.q') }).nth(1);
+  await expect(row1).toContainText('91,00');   // PV PROMO de l'article n°2
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Export / modèle Excel")')]);
+  expect(dl.suggestedFilename()).toMatch(/^ENGAGEMENT_RDC2027_.*\.xlsx$/);
+  const XLSX = require('xlsx'), fs = require('fs'), wb = XLSX.read(fs.readFileSync(await dl.path()), { type: 'buffer' });
+  const aoa = XLSX.utils.sheet_to_json(wb.Sheets.Engagement, { header: 1 });
+  const h = aoa.find(r => r && r.includes('PA HT (DH)'));
+  expect(h).toEqual(expect.arrayContaining(['PV (DH)', '%MGE', 'PV PROMO (DH)', 'N %MGE S/PVP']));
+  const d = aoa[aoa.indexOf(h) + 1]; expect(d[h.indexOf('PV (DH)')]).toBe(100); expect(d[h.indexOf('%MGE')]).toBe(30);
+});

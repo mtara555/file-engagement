@@ -85,22 +85,25 @@ function render() {
   if (tri === 'des') list.sort((x, y) => norm(x.designation).localeCompare(norm(y.designation)));
   else if (tri === 'val') list.sort((x, y) => (vals[y.id] || 0) * y.colisage * (y.pa_ht || 0) - (vals[x.id] || 0) * x.colisage * (x.pa_ht || 0));
   else if (tri === 'pa') list.sort((x, y) => (y.pa_ht || 0) - (x.pa_ht || 0));
+  document.querySelectorAll('.pv-col').forEach(el => el.classList.toggle('hide', !pvOn()));
   const rowOf = a => `<tr><td>${a.image_url ? `<img class="thumb" loading="lazy" src="${esc(a.image_url)}" onclick="zoom('${esc(a.image_url)}')">` : '<span class="noimg">▫</span>'}</td><td>${esc(a.gencode || a.code_interne)}</td><td>${esc(a.designation)}</td>
     <td class="hide-sm">${esc(a.ub)}</td><td class="n">${a.colisage}</td><td class="n hide-sm">${a.pa_ht == null ? '—' : nf(a.pa_ht, 2)}</td>
     <td class="n"><input data-id="${a.id}" class="q ${vals[a.id] ? 'has' : ''} ${vals[a.id] !== saved[a.id] ? 'dirty' : ''}" type="number" min="0" step="1" inputmode="numeric" ${L ? 'disabled' : ''}
       value="${vals[a.id] || ''}" onchange="setV('${a.id}',this)"></td>
     <td class="n" id="qt-${a.id}">${vals[a.id] ? nf(vals[a.id] * a.colisage) : ''}</td>
-    <td class="n hide-sm" id="vl-${a.id}">${vals[a.id] && a.pa_ht ? nf(vals[a.id] * a.colisage * a.pa_ht, 2) : ''}</td></tr>`;
+    <td class="n hide-sm" id="vl-${a.id}">${vals[a.id] && a.pa_ht ? nf(vals[a.id] * a.colisage * a.pa_ht, 2) : ''}</td>${pvCells(a)}</tr>`;
   $('body').innerHTML = groupRows(list.slice(0, 300), rowOf) +
     (list.length > 300 ? '<tr><td colspan="9" class="muted">300 premières lignes affichées — utilisez la recherche ou le filtre UB.</td></tr>' : '');
   totals();
 }
 /* Univers (sql/22) : une ligne de titre par univers, avec son avancement (articles saisis, colis, valeur) */
+const pvOn = () => arts.some(a => a.pv != null || a.mge != null || a.pv_promo != null || a.mge_nette != null);   // colonnes PV / marges affichées si la campagne en contient
+const pvCells = a => !pvOn() ? '' : `<td class="n hide-sm">${fmtPx(a.pv)}</td><td class="n hide-sm">${fmtPct(a.mge)}</td><td class="n hide-sm">${fmtPx(a.pv_promo)}</td><td class="n hide-sm">${fmtPct(a.mge_nette)}</td><td class="pv-m">PV ${fmtPx(a.pv)} · %MGE ${fmtPct(a.mge)} · Promo ${fmtPx(a.pv_promo)} · N %MGE ${fmtPct(a.mge_nette)}</td>`;   // smartphone : une seule ligne compacte
 const univKey = a => a.univers || '';
 function groupRows(list, rowOf) {
   if (!arts.some(a => a.univers)) return list.map(rowOf).join('');   // campagne sans univers : affichage inchangé
   const keys = []; list.forEach(a => { if (!keys.includes(univKey(a))) keys.push(univKey(a)); });
-  return keys.map((k, i) => `<tr class="univ-h"><td colspan="9"><b>${esc(k || 'Sans univers')}</b> <span class="muted" id="uh-${i}" data-k="${esc(k)}"></span></td></tr>`
+  return keys.map((k, i) => `<tr class="univ-h"><td colspan="14"><b>${esc(k || 'Sans univers')}</b> <span class="muted" id="uh-${i}" data-k="${esc(k)}"></span></td></tr>`
     + list.filter(a => univKey(a) === k).map(rowOf).join('')).join('');
 }
 function updUniv() {
@@ -254,9 +257,9 @@ function applyImport() {
 
 function exportXlsx() {
   const c = camp(), nom = ME.isGlobal ? mags.find(m => String(m.id) === String($('s-mag').value))?.nom : ME.magasin?.nom;
-  const rows = [['GENCODE', 'CODE INTERNE', 'DESIGNATION', 'DEP', 'UB', 'ETAT', 'COLISAGE', 'PA HT (DH)', 'COLIS', 'QUANTITE', 'VAL ACHAT (DH)']];
-  for (const a of arts) { const v = vals[a.id] || 0; rows.push([a.gencode, a.code_interne, a.designation, a.dep, a.ub, a.etat, a.colisage, a.pa_ht, v || '', v ? v * a.colisage : '', v && a.pa_ht ? +(v * a.colisage * a.pa_ht).toFixed(2) : '']); }
-  const ws = XLSX.utils.aoa_to_sheet([[`Engagement ${c.code} — ${nom}`], [], ...rows]); ws['!cols'] = [14, 12, 48, 12, 24, 8, 9, 9, 8, 10, 12].map(w => ({ wch: w }));
+  const rows = [['GENCODE', 'CODE INTERNE', 'DESIGNATION', 'DEP', 'UB', 'ETAT', 'COLISAGE', 'PA HT (DH)', 'PV (DH)', '%MGE', 'PV PROMO (DH)', 'N %MGE S/PVP', 'COLIS', 'QUANTITE', 'VAL ACHAT (DH)']];
+  for (const a of arts) { const v = vals[a.id] || 0; rows.push([a.gencode, a.code_interne, a.designation, a.dep, a.ub, a.etat, a.colisage, a.pa_ht, a.pv ?? '', a.mge ?? '', a.pv_promo ?? '', a.mge_nette ?? '', v || '', v ? v * a.colisage : '', v && a.pa_ht ? +(v * a.colisage * a.pa_ht).toFixed(2) : '']); }
+  const ws = XLSX.utils.aoa_to_sheet([[`Engagement ${c.code} — ${nom}`], [], ...rows]); ws['!cols'] = [14, 12, 48, 12, 24, 8, 9, 9, 9, 8, 10, 10, 8, 10, 12].map(w => ({ wch: w }));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Engagement');
   XLSX.writeFile(wb, `ENGAGEMENT_${c.code}_${norm(nom).replace(/[^A-Z0-9]+/g, '_')}.xlsx`);
 }

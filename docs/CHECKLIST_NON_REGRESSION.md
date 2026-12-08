@@ -45,6 +45,9 @@ Version testée : ______  Testeur : ______  Date : ______
 | 29 | Admin : réimporter un article déjà présent dans un autre univers | message de confirmation avant déplacement | |
 | 30 | Magasin : écran de saisie | articles regroupés par univers, avancement par univers, filtre par univers ; une seule soumission pour toute la campagne | |
 | 32 | Admin : importer `docs/MODELE_IMPORTATION_ENGAGEMENT.xlsx` rempli | articles créés avec REF, GENCODE, DEP, fournisseur, PCB, PA HT, UB et l'univers saisi ; lignes TOTAL ignorées | |
+| 33 | Import du modèle avec PV / %MGE / PV PROMO / N %MGE (après `sql/23`) | valeurs visibles dans la liste admin ; marges en % (0,35 devient 35 %) | |
+| 34 | Fiche article (ajout / modification) | 4 champs PV, %MGE, PV PROMO, N %MGE enregistrés | |
+| 35 | Écran magasin, consolidé, exports Excel, rapport PDF | PV et marges présents partout ; smartphone : ligne compacte sans décalage de la saisie | |
 | 31 | Consolidé | filtre et colonne Univers, graphique « Valeur par univers », colonne UNIVERS dans l'export Excel | |
 
 ## Sécurité (à vérifier à chaque livraison SQL)

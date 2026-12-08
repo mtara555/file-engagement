@@ -12,7 +12,7 @@ function makeData(over = {}) {
   const campagne = { id: 'c1', code: 'RDC2027', libelle: 'Campagne ESC 2027', statut: 'ouverte', rayon_id: 1, date_debut: plus(-30), date_fin: plus(30), created_at: '2026-11-01T00:00:00Z' };
   const arts = [0, 1, 2, 3, 4, 5].map(i => ({ id: 'a' + i, campagne_id: 'c1', cle: '36652578' + i, gencode: '36652578' + i, code_interne: 'CI' + i,
     designation: ['STYLO BILLE BLEU', 'STYLO BILLE NOIR', 'SET TRACAGE 4 PCS', 'CAHIER A4 96P', 'TROUSSE ECOLE', 'COLLE BATON'][i], ub: i < 3 ? 'TOTAL STYLO' : 'TOTAL PAPIER',
-    colisage: 12 * (1 + i % 2), pa_ht: 5 + i, actif: true, ordre: i, rayon_id: 1, univers: i < 3 ? 'Univers bureau' : 'Salon et séjour', image_url: i === 0 ? 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' : null, fournisseur_id: i < 2 ? 'f1' : null }));
+    colisage: 12 * (1 + i % 2), pa_ht: 5 + i, actif: true, ordre: i, rayon_id: 1, univers: i < 3 ? 'Univers bureau' : 'Salon et séjour', pv: 100 + i, mge: 30, pv_promo: i % 2 ? 90 + i : null, mge_nette: 20.5, image_url: i === 0 ? 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' : null, fournisseur_id: i < 2 ? 'f1' : null }));
   const engagements = [{ id: 'e1', campagne_id: 'c1', magasin_id: 'm1', statut: 'engage', engage_le: new Date().toISOString() },
     { id: 'e3', campagne_id: 'c1', magasin_id: 'm3', statut: 'engage', engage_le: new Date().toISOString() },
     { id: 'e4', campagne_id: 'c1', magasin_id: 'm4', statut: 'brouillon' }];

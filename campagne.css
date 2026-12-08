@@ -114,6 +114,7 @@ td input.q.has { border-color:var(--green); }
   table.cards td:nth-child(8):not(:empty)::before { content:"Qté "; }
   table.cards td input.q { width:100%; min-height:46px; font-size:18px; }
   table.cards td[colspan] { grid-area:auto / 1 / auto / -1; }
+  table.cards td.pv-m { display:block; grid-column:1 / -1; font-size:11px; color:var(--gray); }
   .thumb, .noimg { width:48px; height:48px; }
 }
 @media (max-width:360px){ .kpi b { font-size:16px; } .topbar .brand { font-size:13px; } }
@@ -122,3 +123,4 @@ td input.q.has { border-color:var(--green); }
 
 /* Univers d'une campagne (v2.15.0) */
 tr.univ-h td { background:#E8ECF7; color:var(--navy); padding:9px 10px; font-size:14px; border-top:2px solid #C9D1EA; }
+td.pv-m { display:none; }   /* ligne PV / marges : smartphone uniquement (v2.17.0) */

@@ -176,3 +176,23 @@ test('PV, %MGE, PV PROMO, N %MGE : affichés sur l\'écran de saisie et dans l\'
   expect(h).toEqual(expect.arrayContaining(['PV (DH)', '%MGE', 'PV PROMO (DH)', 'N %MGE S/PVP']));
   const d = aoa[aoa.indexOf(h) + 1]; expect(d[h.indexOf('PV (DH)')]).toBe(100); expect(d[h.indexOf('%MGE')]).toBe(30);
 });
+
+test('budget par campagne et magasin : barre budget / engagé / reste, alerte de dépassement visible, soumission autorisée (v2.19.0)', async ({ page }) => {
+  const { calls } = await setup(page, { role: 'magasin' });   // magasin m2, budget de la campagne : 100 DH
+  const dialogs = []; page.on('dialog', d => { dialogs.push(d.message()); d.accept(); });
+  await page.goto('/engagement.html'); await expect(page.locator('input.q')).toHaveCount(6);
+  const bar = page.locator('#bud-bar');
+  await expect(bar).toContainText('Budget de la campagne'); await expect(bar).toContainText('100,00 DH'); await expect(bar).toContainText('Reste'); await expect(bar).not.toHaveClass(/over/);
+  await qty(page, 0).fill('50'); await qty(page, 0).press('Tab');
+  await expect(bar).toHaveClass(/over/); await expect(bar).toContainText('Dépassement'); await expect(bar).toContainText('vous pouvez tout de même soumettre');
+  await page.click('#b-valid');
+  await expect.poll(() => calls.some(c => c.method === 'PATCH' && c.table === 'campagne_engagements' && c.body.statut === 'soumis')).toBeTruthy();   // soumission autorisée
+  expect(dialogs.some(m => m.includes('DÉPASSEMENT DE BUDGET') && m.includes('100,00'))).toBeTruthy();                                         // mais alerte affichée
+});
+
+test('budget non défini pour le magasin : information discrète, aucune alerte', async ({ page }) => {
+  await setup(page, { role: 'magasin', data: { campagne_budgets: [] } });
+  await page.goto('/engagement.html'); await expect(page.locator('input.q')).toHaveCount(6);
+  await expect(page.locator('#bud-bar')).toContainText('non défini'); await expect(page.locator('#bud-bar')).not.toHaveClass(/over/);
+  await qty(page, 0).fill('50'); await qty(page, 0).press('Tab'); await expect(page.locator('#bud-bar')).not.toHaveClass(/over/);
+});

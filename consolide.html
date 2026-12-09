@@ -15,11 +15,18 @@
   <div class="kpis" id="kpis"></div>
   <div class="tabs"><button class="on" data-t="suivi" onclick="tab('suivi')">Suivi par magasin</button>
     <button data-t="art" onclick="tab('art')">Totaux par article</button>
-    <button data-t="graph" onclick="tab('graph')">Graphiques</button></div>
+    <button data-t="graph" onclick="tab('graph')">Graphiques</button>
+    <button data-t="bud" id="tab-bud" class="hide" onclick="tab('bud')">Budgets par magasin</button></div>
+  <div class="card hide" id="p-bud">
+    <p class="muted">Budget de la campagne pour <b>chaque magasin</b> (DH, comparé à la valeur d'achat HT de l'engagement). Renseigné par l'administrateur et l'acheteur. En cas de dépassement, une alerte s'affiche mais la soumission reste autorisée.</p>
+    <div class="row"><input id="bud-all" type="number" min="0" step="0.01" placeholder="Même budget pour tous (DH)"><button class="btn ghost" onclick="budApplyAll()">Appliquer à tous</button>
+      <button class="btn ghost" onclick="budExport()">⬇ Modèle / export Excel</button><button class="btn ghost" onclick="$('bud-xl').click()">⬆ Importer Excel</button><input type="file" id="bud-xl" accept=".xlsx,.xls" class="hide" onchange="budImport(this)">
+      <span class="grow"></span><button class="btn green" onclick="budSave()">💾 Enregistrer les budgets</button></div>
+    <div class="tablewrap"><table><thead><tr><th>Magasin</th><th>Code</th><th class="n">Budget (DH)</th><th class="n">Engagé (DH)</th><th class="n">Reste (DH)</th></tr></thead><tbody id="b-bud"></tbody></table></div></div>
   <div class="card" id="p-suivi">
     <div class="row"><select id="f-st" onchange="render()"><option value="">Tous statuts</option><option value="soumis">Soumis (à valider)</option><option value="engage">Validé</option><option value="rejete">Rejeté</option><option value="brouillon">Brouillon</option><option value="non_commence">Non commencé</option></select>
       <input id="f-mag" class="grow" placeholder="Filtrer magasin…" oninput="render()"></div>
-    <div class="tablewrap"><table><thead><tr><th>Magasin</th><th>Statut</th><th class="n">Articles saisis</th><th class="n">Colis</th><th class="n">Valeur DH</th><th>Avancement</th><th>Validé le</th><th></th></tr></thead><tbody id="b-suivi"></tbody></table></div></div>
+    <div class="tablewrap"><table><thead><tr><th>Magasin</th><th>Statut</th><th class="n">Articles saisis</th><th class="n">Colis</th><th class="n">Valeur DH</th><th class="n bud-col hide">Budget DH</th><th class="n bud-col hide">Reste DH</th><th>Avancement</th><th>Validé le</th><th></th></tr></thead><tbody id="b-suivi"></tbody></table></div></div>
   <div class="card hide" id="p-art">
     <div class="row"><input id="q" class="grow" placeholder="Rechercher article…" oninput="render()"><select id="f-ub" onchange="render()"><option value="">Toutes UB</option></select></div>
     <div class="tablewrap"><table><thead><tr><th>EAN</th><th>Désignation</th><th class="univ-col hide">Univers</th><th>UB</th><th class="n pv-col hide">PV</th><th class="n pv-col hide">%MGE</th><th class="n pv-col hide">PV PROMO</th><th class="n pv-col hide">N %MGE</th><th class="n">Magasins</th><th class="n">Colis</th><th class="n">Quantité</th><th class="n">Valeur DH</th></tr></thead><tbody id="b-art"></tbody></table></div></div>

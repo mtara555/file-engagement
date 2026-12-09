@@ -6,7 +6,7 @@ let camps = [], suiviAll = [], lignes = [], arts = [], engs = {}, magReg = {}, r
   $('s-camp').innerHTML = camps.map(c => `<option value="${c.id}">${esc(c.code)} — ${esc(c.libelle)}</option>`).join('');
   if (camps.length) load(); else $('kpis').innerHTML = '<div class="banner warn">Aucune campagne.</div>';
 })();
-const tab = t => { document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); ['suivi', 'art', 'graph'].forEach(x => $('p-' + x).classList.toggle('hide', x !== t)); if (t === 'graph') charts(); };
+const tab = t => { document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); ['suivi', 'art', 'graph', 'bud'].forEach(x => $('p-' + x).classList.toggle('hide', x !== t)); if (t === 'graph') charts(); if (t === 'bud') renderBud(); };
 async function load() {
   const id = $('s-camp').value;
   [suiviAll, lignes, arts] = await Promise.all([
@@ -34,19 +34,23 @@ const regOk = id => !$('f-reg').value || String(magReg[id]) === $('f-reg').value
 const okL = l => (!$('only-eng').checked || l.statut_eng === 'engage') && regOk(l.magasin_id);
 function render() {
   const c = camps.find(x => x.id === $('s-camp').value), ferme = !campagneOuverte(c);
+  const budOn = suiviAll.some(s => 'budget' in s);   // vue de suivi avec budget (sql/25)
+  document.querySelectorAll('.bud-col').forEach(el => el.classList.toggle('hide', !budOn)); $('tab-bud').classList.toggle('hide', !(budOn && ME.isValidateur));
   const suivi = suiviAll.filter(s => regOk(s.magasin_id)), nbEng = suivi.filter(s => s.statut === 'engage').length, ls = lignes.filter(okL);
   $('kpis').innerHTML = `<div class="kpi"><b>${nbEng} / ${suivi.length}</b><span>Magasins engagés</span></div>
     <div class="kpi"><b>${suivi.length ? Math.round(100 * nbEng / suivi.length) : 0} %</b><span>Taux de saisie validée</span></div>
     <div class="kpi"><b>${suivi.filter(s => s.statut === 'soumis').length}</b><span>À valider (soumis)</span></div>
     <div class="kpi"><b>${suivi.filter(s => s.statut === 'non_commence').length}</b><span>Non commencés</span></div>
     <div class="kpi"><b>${nf(ls.reduce((s, l) => s + l.colis, 0))}</b><span>Colis</span></div>
-    <div class="kpi"><b>${nf(ls.reduce((s, l) => s + Number(l.valeur), 0))} DH</b><span>Valeur d'achat</span></div>`;
+    <div class="kpi"><b>${nf(ls.reduce((s, l) => s + Number(l.valeur), 0))} DH</b><span>Valeur d'achat</span></div>`
+    + (budOn && suivi.some(s => s.budget != null) ? `<div class="kpi"><b>${nf(suivi.reduce((t, s) => t + Number(s.budget || 0), 0))} DH</b><span>Budget total</span></div><div class="kpi ${suivi.some(s => budEtat(s.budget, s.valeur)?.depasse) ? 'alert' : ''}"><b>${suivi.filter(s => budEtat(s.budget, s.valeur)?.depasse).length}</b><span>Dépassements de budget</span></div>` : '');
   if (!$('p-graph').classList.contains('hide')) charts();
   const fs = $('f-st').value;
   $('b-suivi').innerHTML = suivi.filter(s => (!fs || s.statut === fs) && matchAll(s.nom + ' ' + s.code, $('f-mag').value)).map(s => {
-    const pct = s.nb_articles ? Math.round(100 * s.nb_saisis / s.nb_articles) : 0;
-    return `<tr><td><b>${esc(s.nom)}</b> <span class="muted">${esc(s.code)}</span></td><td>${statutBadge(s.statut)}${s.statut !== 'engage' && ferme && c.statut !== 'archivee' ? ' <span class="badge b-retard">en retard</span>' : ''}</td>
+    const pct = s.nb_articles ? Math.round(100 * s.nb_saisis / s.nb_articles) : 0, be = budEtat(s.budget, s.valeur);
+    return `<tr class="${be?.depasse ? 'row-over' : ''}"><td><b>${esc(s.nom)}</b> <span class="muted">${esc(s.code)}</span></td><td>${statutBadge(s.statut)}${s.statut !== 'engage' && ferme && c.statut !== 'archivee' ? ' <span class="badge b-retard">en retard</span>' : ''}</td>
       <td class="n">${s.nb_saisis} / ${s.nb_articles}</td><td class="n">${nf(s.total_colis)}</td><td class="n">${nf(s.valeur, 2)}</td>
+      <td class="n bud-col ${budOn ? '' : 'hide'}">${s.budget == null ? '—' : nf(s.budget, 2)}</td><td class="n bud-col ${budOn ? '' : 'hide'}">${!be ? '—' : be.depasse ? '<b style="color:#B3261E">⚠ -' + nf(-be.reste, 2) + '</b>' : nf(be.reste, 2)}</td>
       <td><div class="bar"><i style="width:${pct}%"></i></div></td><td>${s.engage_le ? new Date(s.engage_le).toLocaleDateString('fr-FR') : '—'}</td>
       <td class="nowrap">${actionsMagasin(s, c)}</td></tr>`;
   }).join('');
@@ -102,9 +106,49 @@ function exportConso() {
     const v = mags.map(m => cell[a.id + '|' + m.id] || ''); const t = v.reduce((s, x) => s + (x || 0), 0); if (!t) continue;
     m1.push([a.gencode, a.code_interne, a.designation, a.dep, a.ub, a.univers || '', a.etat, a.colisage, a.pa_ht, a.pv ?? '', a.mge ?? '', a.pv_promo ?? '', a.mge_nette ?? '', ...v, t, t * a.colisage, +(t * a.colisage * (a.pa_ht || 0)).toFixed(2)]);
   }
-  const m2 = [['Magasin', 'Code', 'Statut', 'Articles saisis', 'Articles campagne', 'Colis', 'Valeur DH', 'Validé le'],
-    ...suivi.map(s => [s.nom, s.code, s.statut, s.nb_saisis, s.nb_articles, s.total_colis, +Number(s.valeur).toFixed(2), s.engage_le ? s.engage_le.slice(0, 10) : ''])];
+  const m2 = [['Magasin', 'Code', 'Statut', 'Articles saisis', 'Articles campagne', 'Colis', 'Valeur DH', 'Budget DH', 'Reste DH', 'Validé le'],
+    ...suivi.map(s => [s.nom, s.code, s.statut, s.nb_saisis, s.nb_articles, s.total_colis, +Number(s.valeur).toFixed(2), s.budget ?? '', s.budget == null ? '' : +(Number(s.budget) - Number(s.valeur)).toFixed(2), s.engage_le ? s.engage_le.slice(0, 10) : ''])];
   const wb = XLSX.utils.book_new();
   [['Consolidé', m1], ['Suivi magasins', m2]].forEach(([n, d]) => { const ws = XLSX.utils.aoa_to_sheet(d); ws['!cols'] = d[0].map((_, i) => ({ wch: i === 2 ? 46 : 14 })); XLSX.utils.book_append_sheet(wb, ws, n); });
   XLSX.writeFile(wb, `CONSOLIDE_${c.code}_${today()}.xlsx`);
+}
+
+/* ---- Budgets par magasin (administrateur et acheteur) : saisie, « même budget pour tous », import / export Excel ---- */
+function renderBud() {
+  $('b-bud').innerHTML = suiviAll.map(s => { const be = budEtat(s.budget, s.valeur);
+    return `<tr><td><b>${esc(s.nom)}</b></td><td>${esc(s.code)}</td><td class="n"><input type="number" min="0" step="0.01" class="bud-in" style="width:150px;text-align:right" value="${s.budget ?? ''}" data-m="${esc(s.magasin_id)}" data-code="${esc(s.code)}" data-nom="${esc(s.nom)}" data-old="${s.budget ?? ''}"></td>
+      <td class="n">${nf(s.valeur, 2)}</td><td class="n">${!be ? '—' : be.depasse ? '<b style="color:#B3261E">⚠ -' + nf(-be.reste, 2) + '</b>' : nf(be.reste, 2)}</td></tr>`; }).join('');
+}
+function budApplyAll() { const v = $('bud-all').value; if (v === '' || Number(v) < 0) return toast('Saisissez un montant valide', 'err'); document.querySelectorAll('.bud-in').forEach(i => i.value = v); toast('Montant appliqué à tous les magasins : pensez à enregistrer', 'ok'); }
+async function budSave() {
+  const cid = $('s-camp').value, ups = [], dels = [];
+  document.querySelectorAll('.bud-in').forEach(i => { const v = i.value.trim(); if (v === i.dataset.old) return; if (v === '') dels.push(i.dataset.m); else if (Number(v) >= 0) ups.push({ campagne_id: cid, magasin_id: i.dataset.m, montant: Number(v) }); });
+  if (!ups.length && !dels.length) return toast('Aucune modification', 'ok');
+  if (ups.length) { const { error } = await db.from('campagne_budgets').upsert(ups, { onConflict: 'campagne_id,magasin_id' }); if (error) return toast(humanError(error, 'budgets'), 'err'); }
+  if (dels.length) { const { error } = await db.from('campagne_budgets').delete().eq('campagne_id', cid).in('magasin_id', dels); if (error) return toast(humanError(error, 'budgets'), 'err'); }
+  toast(`${ups.length} budget(s) enregistré(s)${dels.length ? ', ' + dels.length + ' supprimé(s)' : ''}`, 'ok');
+  await load(); renderBud();
+}
+function budExport() {
+  const c = camps.find(x => x.id === $('s-camp').value);
+  const d = [['CODE', 'MAGASIN', 'BUDGET (DH)'], ...suiviAll.map(s => [s.code, s.nom, s.budget ?? ''])];
+  const ws = XLSX.utils.aoa_to_sheet(d); ws['!cols'] = [{ wch: 12 }, { wch: 34 }, { wch: 16 }]; const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Budgets');
+  XLSX.writeFile(wb, `BUDGETS_${c ? c.code : 'campagne'}.xlsx`);
+}
+async function budImport(inp) {
+  const f = inp.files[0]; if (!f) return; inp.value = '';
+  try {
+    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }), rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: null });
+    const h = rows.findIndex(r => r.some(x => norm(x).startsWith('BUDGET')) && r.some(x => ['CODE', 'MAGASIN', 'CODE MAGASIN'].includes(norm(x))));
+    if (h < 0) return toast('Colonnes attendues : CODE (ou MAGASIN) et BUDGET (DH)', 'err');
+    const head = rows[h].map(norm), ic = head.findIndex(x => x === 'CODE' || x === 'CODE MAGASIN'), im = head.indexOf('MAGASIN'), ib = head.findIndex(x => x.startsWith('BUDGET'));
+    const ins = [...document.querySelectorAll('.bud-in')]; let ok = 0; const inconnus = [];
+    for (const r of rows.slice(h + 1)) {
+      const code = ic >= 0 ? norm(r[ic]) : '', nom = im >= 0 ? norm(r[im]) : '', v = r[ib]; if (!code && !nom) continue;
+      const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.'));
+      const i = ins.find(x => (code && norm(x.dataset.code) === code) || (nom && norm(x.dataset.nom) === nom));
+      if (!i) { inconnus.push(r[ic] || r[im]); continue; } if (!isFinite(n) || n < 0) continue; i.value = n; ok++;
+    }
+    toast(`${ok} budget(s) lu(s)${inconnus.length ? ' — magasin(s) inconnu(s) : ' + inconnus.slice(0, 5).join(', ') : ''} : pensez à enregistrer`, inconnus.length ? 'err' : 'ok');
+  } catch (e) { toast('Fichier illisible : ' + e.message, 'err'); }
 }

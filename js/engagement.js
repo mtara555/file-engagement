@@ -1,4 +1,5 @@
 let rayNom = {};
+let budget = null, budOk = false, curVal = 0;   // budget de la campagne pour ce magasin (sql/25) et valeur saisie
 let camps = [], mags = [], arts = [], eng = null, vals = {}, saved = {}, parsed = null, pickBlock = null;
 
 (async () => {
@@ -38,6 +39,7 @@ async function loadEng() {
   const { data: e, error: ee } = await db.from('campagne_engagements').select('*').eq('campagne_id', c.id).eq('magasin_id', magId()).maybeSingle();
   if (ee) throw ee;
   eng = e; vals = {}; saved = {}; lienBudget = null;
+  { const { data: b, error: be } = await db.from('campagne_budgets').select('montant').eq('campagne_id', c.id).eq('magasin_id', magId()).maybeSingle(); budOk = !be; budget = !be && b ? Number(b.montant) : null; }
   if (eng && eng.statut === 'engage') {
     const { data: lk } = await db.from('campagne_budget_liens').select('budget_engagement_id').eq('engagement_id', eng.id);
     lienBudget = lk?.length ? lk.length : null;
@@ -170,10 +172,20 @@ function changeCtx() {
   loadEng();
 }
 
+/* Budget de la campagne : alerte visible en cas de dépassement, la soumission reste autorisée */
+function updBudget(val) {
+  const el = $('bud-bar'); if (!budOk) { el.classList.add('hide'); return; }
+  el.classList.remove('hide'); const be = budEtat(budget, val);
+  el.classList.toggle('over', !!be?.depasse);
+  if (!be) { el.innerHTML = '<span class="muted">Budget de la campagne : non défini pour ce magasin.</span>'; return; }
+  el.innerHTML = `Budget de la campagne : <b>${nf(budget, 2)} DH</b> · Engagé : <b>${nf(val, 2)} DH</b> (${be.pct} %) · `
+    + (be.depasse ? `<b>⚠ Dépassement de ${nf(-be.reste, 2)} DH</b> — alerte : vous pouvez tout de même soumettre.` : `Reste : <b>${nf(be.reste, 2)} DH</b>`)
+    + `<div class="bar"><i style="width:${Math.min(100, be.pct)}%"></i></div>`;
+}
 function totals() {
   let nb = 0, colis = 0, qte = 0, val = 0;
   for (const a of arts) { const v = vals[a.id]; if (!v) continue; nb++; colis += v; qte += v * a.colisage; val += v * a.colisage * (a.pa_ht || 0); }
-  updUniv();
+  updUniv(); curVal = val; updBudget(val);
   $('t-nb').textContent = nf(nb); $('t-colis').textContent = nf(colis); $('t-qte').textContent = nf(qte); $('t-val').textContent = nf(val, 2);
   updateDirty();
 }
@@ -223,7 +235,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) autoS
 async function submitEng() {
   const nb = Object.keys(vals).length;
   if (!nb) return toast('Aucune quantité saisie', 'err');
-  if (!confirm(`Soumettre l'engagement pour validation (${nb} articles, ${$('t-colis').textContent} colis) ?\nAprès soumission, la saisie est verrouillée jusqu'à la décision de l'acheteur (validation ou rejet motivé).`)) return;
+  const bd = budEtat(budget, curVal), alerte = bd?.depasse ? `⚠ DÉPASSEMENT DE BUDGET : ${nf(curVal, 2)} DH engagés pour un budget de ${nf(budget, 2)} DH (${nf(-bd.reste, 2)} DH de plus).\nVous pouvez soumettre, l'acheteur sera alerté.\n\n` : '';
+  if (!confirm(`${alerte}Soumettre l'engagement pour validation (${nb} articles, ${$('t-colis').textContent} colis) ?\nAprès soumission, la saisie est verrouillée jusqu'à la décision de l'acheteur (validation ou rejet motivé).`)) return;
   await withBusy('b-valid', 'Envoi…', async () => {
     if (!await save(true)) return;
     const { error } = await db.from('campagne_engagements').update({ statut: 'soumis' }).eq('id', eng.id);
@@ -286,7 +299,7 @@ function exportXlsx() {
   const c = camp(), nom = ME.isGlobal ? mags.find(m => String(m.id) === String($('s-mag').value))?.nom : ME.magasin?.nom;
   const rows = [['GENCODE', 'CODE INTERNE', 'DESIGNATION', 'DEP', 'UB', 'ETAT', 'COLISAGE', 'PA HT (DH)', 'PV (DH)', '%MGE', 'PV PROMO (DH)', 'N %MGE S/PVP', 'COLIS', 'QUANTITE', 'VAL ACHAT (DH)']];
   for (const a of arts) { const v = vals[a.id] || 0; rows.push([a.gencode, a.code_interne, a.designation, a.dep, a.ub, a.etat, a.colisage, a.pa_ht, a.pv ?? '', a.mge ?? '', a.pv_promo ?? '', a.mge_nette ?? '', v || '', v ? v * a.colisage : '', v && a.pa_ht ? +(v * a.colisage * a.pa_ht).toFixed(2) : '']); }
-  const ws = XLSX.utils.aoa_to_sheet([[`Engagement ${c.code} — ${nom}`], [], ...rows]); ws['!cols'] = [14, 12, 48, 12, 24, 8, 9, 9, 9, 8, 10, 10, 8, 10, 12].map(w => ({ wch: w }));
+  const bl = budEtat(budget, curVal), ws = XLSX.utils.aoa_to_sheet([[`Engagement ${c.code} — ${nom}`], ...(bl ? [[`Budget de la campagne (DH) : ${budget} — Engagé (DH) : ${+curVal.toFixed(2)} — ${bl.depasse ? 'DÉPASSEMENT de ' + (+(-bl.reste).toFixed(2)) : 'Reste : ' + (+bl.reste.toFixed(2))} DH`]] : []), [], ...rows]); ws['!cols'] = [14, 12, 48, 12, 24, 8, 9, 9, 9, 8, 10, 10, 8, 10, 12].map(w => ({ wch: w }));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Engagement');
   XLSX.writeFile(wb, `ENGAGEMENT_${c.code}_${norm(nom).replace(/[^A-Z0-9]+/g, '_')}.xlsx`);
 }

@@ -130,3 +130,10 @@ td.pv-m { display:none; }   /* ligne PV / marges : smartphone uniquement (v2.17.
 .utab { white-space:nowrap; border:1px solid #C9D1EA; background:#fff; color:var(--navy); border-radius:18px; padding:7px 14px; font-size:13px; font-weight:600; cursor:pointer; }
 .utab small { color:var(--gray); font-weight:500; margin-left:3px; }
 .utab.on { background:var(--navy); color:#fff; border-color:var(--navy); } .utab.on small { color:#C9D1EA; }
+
+/* Budget campagne x magasin (v2.19.0) */
+.budbar { background:#EEF3FF; border:1px solid #C9D1EA; border-radius:10px; padding:10px 14px; margin:8px 0; font-size:13.5px; }
+.budbar.over { background:#FDECEA; border-color:#F5B7B1; color:#8A1C12; }
+.budbar .bar { margin-top:6px; } .budbar.over .bar i { background:#C0392B; }
+tr.row-over td { background:#FDF1F0; }
+.kpi.alert b { color:#B3261E; }

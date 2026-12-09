@@ -1,4 +1,4 @@
-const CACHE = 'file-engagement-v23';
+const CACHE = 'file-engagement-v24';
 const ASSETS = [
     './', './index.html', './dashboard.html', './saisie.html', './validation.html', './profil.html',
     './campagnes.html', './engagement.html', './consolide.html', './images.html', './referentiels.html', './campagne.css', './campagne-common.js',

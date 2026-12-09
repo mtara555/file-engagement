@@ -52,3 +52,44 @@ test('consolidé : filtre et colonne univers, graphique par univers (v2.15.0)', 
   for (let i = 0; i < n; i++) await expect(rows.nth(i)).toContainText('Univers bureau');
   await page.click('button[data-t="graph"]'); await expect(page.locator('#c-univ')).toBeVisible();
 });
+
+
+const bud = (extra = []) => ({ campagne_budgets: [{ campagne_id: 'c1', magasin_id: 'm1', montant: 300 }, { campagne_id: 'c1', magasin_id: 'm3', montant: 5000 }, { campagne_id: 'c1', magasin_id: 'm4', montant: 1000 }, ...extra] });
+
+test('budgets par magasin : colonnes, KPI et alerte de dépassement dans le consolidé (v2.19.0)', async ({ page }) => {
+  await setup(page, { role: 'acheteur', data: bud() }); await page.goto('/consolide.html');
+  await expect(page.locator('#b-suivi tr')).toHaveCount(4);
+  await expect(page.locator('th.bud-col').first()).toBeVisible();
+  await expect(page.locator('#kpis')).toContainText('Budget total');
+  await expect(page.locator('#kpis .kpi.alert')).toContainText('Dépassements de budget');
+  await expect(page.locator('tr.row-over')).toHaveCount(1);                       // TNG08 : 348 DH engagés pour 300 DH de budget
+  await expect(page.locator('tr.row-over')).toContainText('TNG08'); await expect(page.locator('tr.row-over')).toContainText('⚠');
+});
+
+test('budgets par magasin : l\'acheteur saisit, applique à tous, supprime, importe un fichier Excel (v2.19.0)', async ({ page }) => {
+  const XLSX = require('xlsx');
+  const { calls } = await setup(page, { role: 'acheteur', data: bud() }); await page.goto('/consolide.html');
+  await expect(page.locator('#b-suivi tr')).toHaveCount(4);
+  await page.click('#tab-bud'); await expect(page.locator('.bud-in')).toHaveCount(4);
+  await expect(page.locator('.bud-in').nth(0)).toHaveValue('300'); await expect(page.locator('.bud-in').nth(1)).toHaveValue('');
+  // même budget pour tous + enregistrement (upsert)
+  await page.fill('#bud-all', '2500'); await page.click('text=Appliquer à tous'); await expect(page.locator('.bud-in').nth(1)).toHaveValue('2500');
+  await page.click('text=Enregistrer les budgets');
+  await expect.poll(() => (calls.find(c => c.method === 'POST' && c.table === 'campagne_budgets') || {}).body?.length).toBe(4);
+  const up = calls.find(c => c.method === 'POST' && c.table === 'campagne_budgets').body;
+  expect(up.every(r => r.campagne_id === 'c1' && r.montant === 2500)).toBeTruthy(); expect(calls.find(c => c.method === 'POST' && c.table === 'campagne_budgets').query).toContain('on_conflict=campagne_id');
+  // import Excel : codes de magasin (insensible à la casse), magasin inconnu signalé
+  const ws = XLSX.utils.aoa_to_sheet([['CODE', 'MAGASIN', 'BUDGET (DH)'], ['TNG08', 'x', 7000], ['cas02', 'y', '8 000,50'], ['XXX99', 'z', 1]]), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Budgets');
+  await page.setInputFiles('#bud-xl', { name: 'BUDGETS.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' })) });
+  await expect(page.locator('.bud-in').nth(0)).toHaveValue('7000'); await expect(page.locator('.bud-in').nth(3)).toHaveValue('8000.5');
+  await expect(page.locator('#toast')).toContainText('inconnu');
+});
+
+test('budgets par magasin : vider un montant supprime le budget ; contrôleur et directeur : onglet absent (lecture seule)', async ({ page }) => {
+  const { calls } = await setup(page, { role: 'admin', data: bud() }); await page.goto('/consolide.html');
+  await expect(page.locator('#b-suivi tr')).toHaveCount(4); await page.click('#tab-bud');
+  await page.fill('.bud-in >> nth=0', ''); await page.click('text=Enregistrer les budgets');
+  await expect.poll(() => calls.some(c => c.method === 'DELETE' && c.table === 'campagne_budgets')).toBeTruthy();
+  const p2 = await page.context().newPage(); await setup(p2, { role: 'controleur', data: bud() }); await p2.goto('/consolide.html');
+  await expect(p2.locator('#b-suivi tr')).toHaveCount(4); await expect(p2.locator('#tab-bud')).toBeHidden(); await expect(p2.locator('th.bud-col').first()).toBeVisible();
+});

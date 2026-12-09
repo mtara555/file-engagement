@@ -12,6 +12,12 @@ let ME = null; // profil courant
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf = (n, d = 0) => (Number(n) || 0).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
 const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+/* Budget par campagne et par magasin (sql/25) : état d'un engagement par rapport à son budget (null = budget non défini) */
+function budEtat(budget, val) {
+  if (budget == null || budget === '') return null;
+  const b = Number(budget), v = Number(val) || 0;
+  return { reste: b - v, pct: b > 0 ? Math.round(100 * v / b) : (v > 0 ? 100 : 0), depasse: v > b };
+}
 /* PV / marges (v2.17.0) : prix à 2 décimales, marges en % à 1 décimale, « — » si absent */
 const fmtPx = v => v == null || v === '' ? '—' : nf(v, 2);
 const fmtPct = v => v == null || v === '' ? '—' : nf(v, 1) + ' %';

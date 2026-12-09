@@ -29,6 +29,8 @@ function exportPdf() {
       });
       const sum = (a, k) => a.reduce((t, x) => t + x[k], 0);
       const R = Object.values(regs).map(r => ({ ...r, colis: sum(r.eng, 'colis'), qte: sum(r.eng, 'qte'), val: sum(r.eng, 'val') })).sort((a, b) => b.val - a.val);
+      const hasBud = suiviAll.some(s => s.budget != null);   // budgets par magasin (sql/25)
+      const nbDep = suiviAll.filter(s => s.budget != null && (per[s.magasin_id]?.val || 0) > Number(s.budget)).length, budTot = suiviAll.reduce((t, s) => t + Number(s.budget || 0), 0);
       const T = { mags: suiviAll.length, eng: R.reduce((t, r) => t + r.eng.length, 0), colis: sum(R, 'colis'), qte: sum(R, 'qte'), val: sum(R, 'val') };
       const allEng = R.flatMap(r => r.eng).sort((a, b) => b.val - a.val), best = allEng[0];
       const pc = v => T.val ? (100 * v / T.val).toFixed(1).replace('.', ',') + ' %' : '-';
@@ -40,7 +42,7 @@ function exportPdf() {
       doc.setFont('helvetica', 'bold'); doc.setFontSize(17); doc.text('Rapport des engagements validés', 14, 12);
       doc.setFontSize(10); doc.setFont('helvetica', 'normal'); doc.text(`${c.code} - ${c.libelle}`, 14, 19); doc.text(`Généré le ${date}`, 196, 19, { align: 'right' }); doc.setTextColor(0);
       const kp = [['Magasins engagés', `${T.eng} / ${T.mags}`], ['Taux d\'engagement', (T.mags ? Math.round(100 * T.eng / T.mags) : 0) + ' %'], ['Colis', fmN(T.colis)], ['Quantité (unités)', fmN(T.qte)],
-        ['Valeur d\'achat (DH)', fmN(T.val, 2)], ['Valeur moyenne / magasin', fmN(T.eng ? T.val / T.eng : 0, 2) + ' DH']];
+        ['Valeur d\'achat (DH)', fmN(T.val, 2)], hasBud ? ['Budget total / dépassements', fmN(budTot) + ' DH / ' + nbDep] : ['Valeur moyenne / magasin', fmN(T.eng ? T.val / T.eng : 0, 2) + ' DH']];
       kp.forEach(([l, v], i) => { const x = 14 + (i % 3) * 61, y = 32 + Math.floor(i / 3) * 20; doc.setFillColor(244, 246, 252); doc.roundedRect(x, y, 58, 17, 2, 2, 'F');
         doc.setFontSize(8); doc.setTextColor(90, 98, 117); doc.text(l, x + 3, y + 6); doc.setFontSize(12); doc.setFont('helvetica', 'bold'); doc.setTextColor(...NAVY); doc.text(v, x + 3, y + 13); doc.setFont('helvetica', 'normal'); });
       doc.setTextColor(0); doc.setFontSize(9);
@@ -74,10 +76,10 @@ function exportPdf() {
         if (!r.eng.length) return;
         if (y > 245) { doc.addPage(); y = 18; }
         doc.setFontSize(10); doc.setFont('helvetica', 'bold'); doc.text(`${r.nom}  -  ${r.eng.length} / ${r.total} magasins engagés`, 14, y + 6);
-        tbl({ startY: y + 8, head: [['Magasin', 'Code', 'Validé le', 'Articles', 'Colis', 'Quantité', 'Valeur DH']],
-          body: [...r.eng].sort((a, b) => b.val - a.val).map(m => [m.nom, m.code || '', m.engage_le ? new Date(m.engage_le).toLocaleDateString('fr-FR') : '-', m.n, fmN(m.colis), fmN(m.qte), fmN(m.val, 2)]),
-          foot: [[`TOTAL ${r.nom}`, '', '', '', fmN(r.colis), fmN(r.qte), fmN(r.val, 2)]],
-          columnStyles: { 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' } } });
+        tbl({ startY: y + 8, head: [['Magasin', 'Code', 'Validé le', 'Articles', 'Colis', 'Quantité', 'Valeur DH', ...(hasBud ? ['Budget DH', 'Reste DH'] : [])]],
+          body: [...r.eng].sort((a, b) => b.val - a.val).map(m => [m.nom, m.code || '', m.engage_le ? new Date(m.engage_le).toLocaleDateString('fr-FR') : '-', m.n, fmN(m.colis), fmN(m.qte), fmN(m.val, 2), ...(hasBud ? [m.budget == null ? '-' : fmN(m.budget, 2), m.budget == null ? '-' : (m.val > Number(m.budget) ? 'DEPASSE ' : '') + fmN(Number(m.budget) - m.val, 2)] : [])]),
+          foot: [[`TOTAL ${r.nom}`, '', '', '', fmN(r.colis), fmN(r.qte), fmN(r.val, 2), ...(hasBud ? ['', ''] : [])]],
+          columnStyles: { 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right' }, 8: { halign: 'right' } } });
         y = doc.lastAutoTable.finalY + 3;
         if (r.non.length) { doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(120);
           const t = doc.splitTextToSize('Sans engagement validé : ' + r.non.join(', '), 182); doc.text(t, 14, y + 2); y += 2 + t.length * 3.4; doc.setTextColor(0); doc.setFont('helvetica', 'normal'); }

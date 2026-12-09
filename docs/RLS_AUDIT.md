@@ -31,4 +31,6 @@ Fonctions de rôle (toutes `security definer`, `search_path = public`) : `est_ad
 ## Règle de gouvernance
 Toute modification de politique ou de trigger : test en recette → revue → script versionné dans `sql/` → mention au CHANGELOG. Les politiques doivent rester **au moins aussi restrictives** qu'aujourd'hui.
 
+| `campagne_budgets` | lecteurs globaux ; directeur de CE magasin ; manager (son magasin + campagne de son rayon) | admin et acheteur (`est_validateur()`) |
+
 **Vue `v_campagne_suivi`** : limitée au magasin du compte (hors lecteurs globaux). Le directeur n'est plus un lecteur global depuis sql/24.

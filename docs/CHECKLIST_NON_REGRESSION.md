@@ -54,6 +54,10 @@ Version testée : ______  Testeur : ______  Date : ______
 | 39 | Manager d'un autre rayon / d'un autre magasin | ne voit pas l'engagement ; impossible d'en créer un sur une autre campagne (testé côté base) | |
 | 40 | Import d'une maquette | refusé au-delà de 500 articles dans un univers ou de 12 univers dans la campagne | |
 | 41 | Écran de saisie d'une grosse campagne | onglets par univers, 500 articles affichés en entier | |
+| 42 | Acheteur / admin : Consolidé › « Budgets par magasin » | saisie, « même budget pour tous », import / export Excel, enregistrement ; montant vidé = budget supprimé | |
+| 43 | Magasin : écran de saisie | barre budget / engagé / reste ; en dépassement : rouge + alerte, **la soumission reste possible** | |
+| 44 | Consolidé, tableau de bord, exports Excel et PDF | colonnes Budget / Reste, KPI « Budget total » et « Dépassements », lignes en dépassement en rouge | |
+| 45 | Manager / directeur | ne voit que le budget de son magasin (manager : campagne de son rayon) ; ne peut pas le modifier | |
 | 31 | Consolidé | filtre et colonne Univers, graphique « Valeur par univers », colonne UNIVERS dans l'export Excel | |
 
 ## Sécurité (à vérifier à chaque livraison SQL)

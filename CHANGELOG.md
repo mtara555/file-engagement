@@ -2,6 +2,20 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage sémantique.
 
+## [2.19.0] — 2026-12-08
+### Budget par campagne et par magasin
+- **Chaque campagne a son propre budget pour chaque magasin** (montant en DH, comparé à la valeur d'achat HT de l'engagement du magasin).
+- **Qui renseigne** : l'administrateur et l'acheteur, dans *Consolidé & exports › onglet « Budgets par magasin »* : saisie par magasin, « même budget pour tous », import et export Excel (colonnes CODE, MAGASIN, BUDGET (DH) ; magasin reconnu par son code ou son nom, magasins inconnus signalés). Un champ vidé supprime le budget. Chaque changement est tracé dans le journal de la campagne.
+- **Dépassement = alerte, jamais un blocage** : la soumission reste autorisée.
+  - Écran de saisie du magasin : barre « Budget · Engagé (%) · Reste » mise à jour en direct, en rouge avec « ⚠ Dépassement de N DH » ; une alerte supplémentaire s'affiche à la soumission (le magasin peut soumettre).
+  - Consolidé : colonnes Budget et Reste, lignes en dépassement en rouge, KPI « Budget total » et « Dépassements de budget ».
+  - Tableau de bord : mêmes KPI et colonnes par magasin.
+  - Exports : suivi par magasin (Excel : Budget DH, Reste DH), engagement du magasin (ligne d'en-tête budget) et rapport PDF (colonnes Budget / Reste, KPI « Budget total / dépassements »).
+- **Qui voit quoi** : lecteurs globaux ; directeur : le budget de son magasin ; manager de rayon : le budget de son magasin pour la campagne de son rayon.
+- **`sql/25_budget_campagne_magasin.sql`** (sauvegarde avant ; à exécuter **après** le déploiement) : table `campagne_budgets`, droits (écriture admin + acheteur), journal, colonne `budget` dans `v_campagne_suivi`. Sans ce script, l'application fonctionne comme en 2.18.0 (aucun élément de budget affiché).
+- Les budgets annuels du module Budgets (ancien) ne sont pas modifiés.
+- Tests : 50 tests automatisés (nouveaux : barre de budget et alerte, soumission malgré le dépassement, budget non défini, consolidé, saisie / import Excel / suppression des budgets, tableau de bord). Cache `file-engagement-v24`.
+
 ## [2.18.0] — 2026-12-07
 ### Accès par rayon et par magasin ; volumes (12 univers, 500 articles par univers)
 - **Manager de rayon** (compte magasin lié à un rayon) : ne voit et ne saisit que les campagnes de **son rayon**, pour **son magasin**. **Un compte magasin sans rayon ne voit aucune campagne** (message explicite à l'écran) : le rayon se renseigne dans *Budgets (ancien) › Utilisateurs › Modifier › Rayon*.

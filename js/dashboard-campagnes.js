@@ -1,4 +1,5 @@
 let camps = [], suivi = [], chs = {};
+const budOn = rows => rows.some(r => 'budget' in r);   // vue de suivi avec budget (sql/25)
 (async () => {
   if (!await requireAuth('dashboard-campagnes.html')) return;
   if (!ME.isGlobal && !ME.isDirecteur) { location.href = 'engagement.html'; return; }
@@ -41,11 +42,14 @@ function render() {
   if (!c) { $('kpis').innerHTML = ''; return; }
   const all = suivi.filter(r => r.campagne_id === id), st = $('f-st').value, rows = all.filter(r => !st || r.statut === st), a = agg(all);
   $('kpis').innerHTML = [['Magasins engagés', `${a.eng} / ${a.mags}`], ['Taux d\'engagement', pct(a.eng, a.mags) + ' %'], ['À valider (soumis)', a.sou], ['Rejetés', a.rej], ['Brouillons', a.brou],
-    ['Non commencés', a.mags - a.eng - a.brou - a.sou - a.rej], ['Articles de la campagne', nf(a.arts)], ['Colis', nf(a.colis)], ['Valeur (DH)', nf(a.val, 2)]]
+    ['Non commencés', a.mags - a.eng - a.brou - a.sou - a.rej], ['Articles de la campagne', nf(a.arts)], ['Colis', nf(a.colis)], ['Valeur (DH)', nf(a.val, 2)],
+    ...(budOn(all) && all.some(r => r.budget != null) ? [['Budget total (DH)', nf(all.reduce((t, r) => t + Number(r.budget || 0), 0), 2)], ['Dépassements de budget', all.filter(r => budEtat(r.budget, r.valeur)?.depasse).length]] : [])]
     .map(([l, v]) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('');
-  $('b-mags').innerHTML = rows.map(r => `<tr><td>${esc(r.nom)}</td><td>${statutBadge(r.statut)}</td>
+  document.querySelectorAll('.bud-col').forEach(el => el.classList.toggle('hide', !budOn(all)));
+  $('b-mags').innerHTML = rows.map(r => { const be = budEtat(r.budget, r.valeur); return `<tr class="${be?.depasse ? 'row-over' : ''}"><td>${esc(r.nom)}</td><td>${statutBadge(r.statut)}</td>
     <td class="n">${nf(r.nb_saisis)} / ${nf(r.nb_articles)}</td><td class="n">${nf(r.total_colis)}</td><td class="n">${nf(r.valeur, 2)}</td>
-    <td>${r.updated_at ? new Date(r.updated_at).toLocaleString('fr-FR') : '—'}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Aucun magasin.</td></tr>';
+    <td class="n bud-col ${budOn(all) ? '' : 'hide'}">${r.budget == null ? '—' : nf(r.budget, 2)}</td><td class="n bud-col ${budOn(all) ? '' : 'hide'}">${!be ? '—' : be.depasse ? '<b style="color:#B3261E">⚠ -' + nf(-be.reste, 2) + '</b>' : nf(be.reste, 2)}</td>
+    <td>${r.updated_at ? new Date(r.updated_at).toLocaleString('fr-FR') : '—'}</td></tr>`; }).join('') || '<tr><td colspan="8" class="muted">Aucun magasin.</td></tr>';
   charts(all, a);
 }
 

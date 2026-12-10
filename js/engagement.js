@@ -6,7 +6,8 @@ let camps = [], mags = [], arts = [], eng = null, vals = {}, saved = {}, parsed 
   if (!await requireAuth('engagement.html')) return;
   if (ME.isGlobal && !ME.isValidateur) { location.href = 'consolide.html'; return; }   // contrôleur / directeur : lecture seule via le consolidé
   if (ME.isGlobal) {   // admin et validateurs choisissent le magasin
-    const { data } = await db.from('magasins').select('id,code,nom').order('nom'); mags = data || [];
+    const { data } = await db.from('magasins').select('*').order('nom'); mags = data || [];
+    if (ME.role === 'expert_zone') mags = mags.filter(m => m.zone && m.zone === ME.zone);   // expert de zone : les magasins de sa zone (la base le garantit aussi)
     $('s-mag').innerHTML = mags.map(m => `<option value="${m.id}">${esc(m.nom)}</option>`).join(''); $('s-mag').classList.remove('hide');
     if (ME.magasin_id) $('s-mag').value = ME.magasin_id;
   } else if (!ME.magasin_id) { $('banner').innerHTML = '<div class="banner err">Votre compte n\'est lié à aucun magasin. Contactez l\'administrateur.</div>'; return; }
@@ -27,8 +28,8 @@ let camps = [], mags = [], arts = [], eng = null, vals = {}, saved = {}, parsed 
 
 const magId = () => ME.isGlobal ? $('s-mag').value : ME.magasin_id;
 const camp = () => camps.find(c => c.id === $('s-camp').value);
-const readOnly = () => ME.isDirecteur || (ME.isGlobal && !ME.isAdmin);   // validateur non-admin : consultation + validation / rejet uniquement
-const locked = () => readOnly() || (!ME.isAdmin && (!campagneOuverte(camp()) || ['soumis', 'engage'].includes(eng?.statut)));
+const readOnly = () => ME.isDirecteur || (ME.isGlobal && !ME.canAdmin);   // validateur non-admin : consultation + validation / rejet uniquement
+const locked = () => readOnly() || (!ME.canAdmin && (!campagneOuverte(camp()) || ['soumis', 'engage'].includes(eng?.statut)));
 
 let lienBudget = null;
 async function loadEng() {
@@ -60,13 +61,13 @@ async function loadEng() {
   const dt = d => d ? new Date(d).toLocaleDateString('fr-FR') : '';
   $('st-badge').innerHTML = statutBadge(st, st === 'engage' ? ' le ' + dt(eng.engage_le) : st === 'soumis' && eng.soumis_le ? ' le ' + dt(eng.soumis_le) : '');
   const o = campagneOuverte(c), ro = readOnly();
-  const closedNote = !o ? ` La campagne est fermée${c.date_fin ? ' (fin le ' + c.date_fin + ')' : ''} : ${ME.isAdmin ? 'seul l\'administrateur peut intervenir.' : 'contactez l\'administrateur.'}` : '';
+  const closedNote = !o ? ` La campagne est fermée${c.date_fin ? ' (fin le ' + c.date_fin + ')' : ''} : ${ME.canAdmin ? 'seul l\'administrateur de ce périmètre peut intervenir.' : 'contactez l\'administrateur.'}` : '';
   let bn;
   if (st === 'engage') bn = '<div class="banner ok">Engagement validé' + (lienBudget ? ' et transféré au Budget' + (lienBudget > 1 ? ' (' + lienBudget + ' engagements, un par fournisseur)' : '') : ' — pas encore transféré au Budget') + '. Seul l\'administrateur peut le rouvrir.</div>';
   else if (st === 'soumis') bn = canValidate(eng) ? '<div class="banner warn">Engagement soumis' + (eng.soumis_le ? ' le ' + dt(eng.soumis_le) : '') + ' : <b>à valider ou à rejeter</b> (motif obligatoire en cas de rejet).</div>'
     : '<div class="banner warn">Engagement soumis' + (eng.soumis_le ? ' le ' + dt(eng.soumis_le) : '') + ' : en attente de validation par l\'acheteur. Saisie verrouillée.</div>';
   else if (st === 'rejete') bn = `<div class="banner err">Engagement <b>rejeté</b> — motif : ${esc(eng.motif_rejet || 'non précisé')}.${ro ? '' : ' Corrigez la saisie puis soumettez-le à nouveau.'}${closedNote}</div>`;
-  else if (!o) bn = `<div class="banner ${ME.isAdmin ? 'warn' : 'err'}">Campagne fermée${c.date_fin ? ' (fin le ' + c.date_fin + ')' : ''} : ${ME.isAdmin ? 'modification réservée à l\'administrateur.' : 'saisie impossible.'}</div>`;
+  else if (!o) bn = `<div class="banner ${ME.canAdmin ? 'warn' : 'err'}">Campagne fermée${c.date_fin ? ' (fin le ' + c.date_fin + ')' : ''} : ${ME.canAdmin ? 'modification réservée à l\'administrateur.' : 'saisie impossible.'}</div>`;
   else if (ME.isDirecteur) bn = '<div class="banner warn">Consultation (directeur) : ' + (st === 'non_commence' ? 'aucune saisie pour ce rayon dans votre magasin.' : 'saisie en cours, rien à valider de votre côté.') + '</div>';
   else if (ro) bn = '<div class="banner warn">' + (st === 'non_commence' ? 'Aucune saisie pour ce magasin sur cette campagne.' : 'Brouillon en cours de saisie par le magasin : rien à valider pour le moment.') + '</div>';
   else bn = (eng?.motif_reouverture ? `<div class="banner err">Engagement rouvert par l'administrateur — motif : ${esc(eng.motif_reouverture)}.</div>` : '')

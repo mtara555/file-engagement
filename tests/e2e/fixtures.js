@@ -5,10 +5,10 @@ const plus = n => iso(new Date(today.getTime() + n * 864e5));
 
 function makeData(over = {}) {
   const magasins = [
-    { id: 'm1', code: 'TNG08', nom: 'Marjane Tanger 08', region_id: 1, actif: true },
-    { id: 'm2', code: 'TNG09', nom: 'Marjane Tanger 09', region_id: 1, actif: true },
-    { id: 'm3', code: 'CAS01', nom: 'Marjane Casa 01', region_id: 2, actif: true },
-    { id: 'm4', code: 'CAS02', nom: 'Marjane Casa 02', region_id: 2, actif: true }];
+    { id: 'm1', code: 'TNG08', nom: 'Marjane Tanger 08', region_id: 1, zone: 'Nord', actif: true },
+    { id: 'm2', code: 'TNG09', nom: 'Marjane Tanger 09', region_id: 1, zone: 'Nord', actif: true },
+    { id: 'm3', code: 'CAS01', nom: 'Marjane Casa 01', region_id: 2, zone: 'Centre', actif: true },
+    { id: 'm4', code: 'CAS02', nom: 'Marjane Casa 02', region_id: 2, zone: 'Centre', actif: true }];
   const campagne = { id: 'c1', code: 'RDC2027', libelle: 'Campagne ESC 2027', statut: 'ouverte', rayon_id: 1, date_debut: plus(-30), date_fin: plus(30), created_at: '2026-11-01T00:00:00Z' };
   const arts = [0, 1, 2, 3, 4, 5].map(i => ({ id: 'a' + i, campagne_id: 'c1', cle: '36652578' + i, gencode: '36652578' + i, code_interne: 'CI' + i,
     designation: ['STYLO BILLE BLEU', 'STYLO BILLE NOIR', 'SET TRACAGE 4 PCS', 'CAHIER A4 96P', 'TROUSSE ECOLE', 'COLLE BATON'][i], ub: i < 3 ? 'TOTAL STYLO' : 'TOTAL PAPIER',
@@ -24,7 +24,8 @@ function makeData(over = {}) {
   d.profiles = [{ id: 'u-admin', role: 'admin', nom: 'ADMIN', prenom: 'Test', magasin_id: null, magasin: null },
     { id: 'u-mag', role: 'magasin', nom: 'TARABET', prenom: 'Mohamed', magasin_id: 'm2', rayon_id: 1, magasin: { id: 'm2', nom: 'Marjane Tanger 09', code: 'TNG09' } },
     { id: 'u-dir', role: 'directeur', nom: 'DIR', prenom: 'Test', magasin_id: 'm2', magasin: { id: 'm2', nom: 'Marjane Tanger 09', code: 'TNG09' } },
-    { id: 'u-ach', role: 'acheteur', nom: 'ACH', prenom: 'Test', magasin_id: null, magasin: null },
+    { id: 'u-ach', role: 'acheteur', nom: 'ACH', prenom: 'Test', magasin_id: null, magasin: null, rayon_id: 1 },
+    { id: 'u-exp', role: 'expert_zone', nom: 'EXP', prenom: 'Zone', magasin_id: null, magasin: null, rayon_id: 1, zone: 'Nord' },
     { id: 'u-ctl', role: 'controleur', nom: 'CTL', prenom: 'Test', magasin_id: null, magasin: null }];
   Object.assign(d, over); derive(d); return d;
 }

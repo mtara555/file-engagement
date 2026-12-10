@@ -58,6 +58,11 @@ Version testée : ______  Testeur : ______  Date : ______
 | 43 | Magasin : écran de saisie | barre budget / engagé / reste ; en dépassement : rouge + alerte, **la soumission reste possible** | |
 | 44 | Consolidé, tableau de bord, exports Excel et PDF | colonnes Budget / Reste, KPI « Budget total » et « Dépassements », lignes en dépassement en rouge | |
 | 45 | Manager / directeur | ne voit que le budget de son magasin (manager : campagne de son rayon) ; ne peut pas le modifier | |
+| 46 | Acheteur de rayon | voit et administre les campagnes de son rayon (rayon imposé, non modifiable), tous les magasins ; ne supprime ni campagne ni engagement | |
+| 47 | Expert de zone | voit uniquement les magasins de sa zone ; valide / rejette / rouvre / fixe les budgets dans sa zone ; rien hors zone | |
+| 48 | Directeur magasin | consulte toutes les campagnes, données de son magasin seul, aucune action | |
+| 49 | Manager de rayon | saisit et soumet pour son rayon et son magasin ; ne peut pas valider lui-même | |
+| 50 | Comptes sans rayon / expert sans zone / magasin sans zone | aucune donnée visible (message explicite) | |
 | 31 | Consolidé | filtre et colonne Univers, graphique « Valeur par univers », colonne UNIVERS dans l'export Excel | |
 
 ## Sécurité (à vérifier à chaque livraison SQL)

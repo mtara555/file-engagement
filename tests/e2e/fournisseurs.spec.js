@@ -121,6 +121,7 @@ test('limites métier : 12 univers par campagne et 500 articles par univers (v2.
   await page.evaluate(a => { pending = { sheet: 'S', blocks: [], articles: a }; $('imp-univ').value = 'Univers X'; confirmImport(); }, Array.from({ length: 500 }, (_, i) => art(i)));
   await expect.poll(() => calls.filter(c => c.method === 'POST' && c.table === 'campagne_articles').length).toBeGreaterThan(0);
   // 13e univers : refusé (la campagne en compte déjà 2 : bureau, salon ; on simule 11 autres)
+  await expect(page.locator('#toast')).toContainText('500 articles importés'); await page.waitForFunction(() => arts.length >= 500);
   await page.evaluate(() => { for (let i = 0; i < 10; i++) arts.push({ id: 'z' + i, cle: 'Z' + i, univers: 'Autre ' + i, actif: true }); });
   await page.evaluate(a => { pending = { sheet: 'S', blocks: [], articles: a }; $('imp-univ').value = 'Univers de trop'; confirmImport(); }, [art(9999)]);
   await expect(page.locator('#toast')).toContainText('Maximum 12 univers');

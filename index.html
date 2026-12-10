@@ -213,6 +213,7 @@ async function redirectUser(user) {
         .from('profiles').select('role, magasin_id').eq('id', user.id).single();
 
     const role = profile?.role || 'consultation';
+    if (role === 'expert_zone') { window.location.href = 'consolide.html'; return; }   // expert de zone : module Campagnes (son rayon, sa zone)
 
     // Module Campagnes : engagements d'achat par magasin
     const { data: camp } = await db.from('campagnes').select('id').eq('statut', 'ouverte').limit(1);

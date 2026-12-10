@@ -2,6 +2,26 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage sémantique.
 
+## [2.20.0] — 2026-12-09
+### Rôles et périmètres (décisions de la cellule des engagements)
+| Rôle métier | Compte | Périmètre |
+|---|---|---|
+| Directeur de filière, directeur catégorie | `admin` | Tout |
+| **Acheteur de rayon** | `acheteur` | **Administre son rayon**, tous les magasins |
+| **Expert de zone** (nouveau) | `expert_zone` | **Administre son rayon dans sa zone** (Centre, Nord, Orient, Sud) |
+| Directeur magasin | `directeur` | Consultation de son magasin (tous les rayons) |
+| Manager de rayon | `consultation` | Passation d'engagement : son rayon et son magasin |
+| Contrôleur de gestion | `controleur` | Lecture globale (inchangé) |
+- « Administrer » = créer / modifier les campagnes et articles de son rayon, importer les maquettes, fixer les budgets, saisir, valider, rejeter, rouvrir et transférer les engagements (magasins de sa zone pour l'expert). Les experts voient et gèrent uniquement les magasins de leur zone.
+- **Réservé à l'administrateur** : utilisateurs, régions / rayons / magasins, images en lot, **suppression d'une campagne ou d'un engagement** (une campagne s'applique à tous les magasins ; sa suppression efface leurs saisies).
+- Un compte acheteur, expert ou manager **sans rayon** ne voit **aucune campagne** ; un expert **sans zone** ne voit aucun magasin ; un magasin **sans zone** est invisible pour les experts (sécurité par défaut).
+- Les campagnes ne sont pas limitées à une zone : un expert de zone administre les campagnes de son rayon ; ses budgets et engagements ne concernent que les magasins de sa zone.
+- Écran *Budgets (ancien) › Utilisateurs* : nouveaux libellés de rôles, champs **Rayon** (acheteur, expert, manager) et **Zone** (expert) ; écran *Magasins* : champ **Zone**.
+- **`sql/26_roles_acheteur_expert_zone.sql`** (sauvegarde avant ; à exécuter **après** le déploiement, puis **renseigner zones et rayons**) : colonnes `magasins.zone` et `profiles.zone` (Centre / Nord / Orient / Sud), rôle `expert_zone`, fonctions d'accès, politiques RLS, verrous serveur, réouverture et transfert dans le périmètre, vue de suivi. Contrôles fournis en fin de script.
+- Sécurité : un compte magasin ne peut toujours **pas valider lui-même** son engagement ; seuls l'admin, l'acheteur de rayon et l'expert de zone (dans leur périmètre) valident, rejettent et rouvrent.
+- Tests : 55 tests automatisés (nouveaux : expert de zone, acheteur de rayon, suppression de campagne réservée à l'admin, lecture seule du contrôleur et du directeur).
+- Cache `file-engagement-v25`.
+
 ## [2.19.0] — 2026-12-08
 ### Budget par campagne et par magasin
 - **Chaque campagne a son propre budget pour chaque magasin** (montant en DH, comparé à la valeur d'achat HT de l'engagement du magasin).

@@ -6,7 +6,7 @@ const closeM = id => $(id).classList.remove('on');
 
 (async () => {
   if (!await requireAuth('campagnes.html')) return;
-  if (!ME.isAdmin) { location.href = 'consolide.html'; return; }
+  if (!ME.canAdmin) { location.href = 'consolide.html'; return; }   // admin, acheteur de rayon, expert de zone (leur rayon)
   await loadCamps();
 })();
 
@@ -33,16 +33,18 @@ async function loadCamps() {
       <button class="btn sm ghost" onclick="openCamp('${x.id}')">Modifier</button>
       ${x.statut !== 'ouverte' ? `<button class="btn sm green" onclick="setStatut('${x.id}','ouverte')">Ouvrir</button>` : `<button class="btn sm red" onclick="setStatut('${x.id}','fermee')">Fermer</button>`}
       ${x.statut !== 'archivee' ? `<button class="btn sm ghost" onclick="setStatut('${x.id}','archivee')">Archiver</button>` : ''}
-      <button class="btn sm ghost" onclick="delCamp('${x.id}')">🗑</button></td></tr>`).join('') || '<tr><td colspan="9" class="muted">Aucune campagne. Créez-en une, puis importez le modèle Excel.</td></tr>';
+      ${ME.isAdmin ? `<button class="btn sm ghost" onclick="delCamp('${x.id}')" title="Supprimer (administrateur)">🗑</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="9" class="muted">Aucune campagne. Créez-en une, puis importez le modèle Excel.</td></tr>';
   if (cur && camps.find(x => x.id === cur.id)) cur = camps.find(x => x.id === cur.id);
 }
 async function openCamp(id) {
+  if (ME.isGestionnaire && ME.rayon_id == null) return toast('Votre compte n\'est rattaché à aucun rayon : demandez à l\'administrateur de le renseigner.', 'err');
   await loadRay();
   editCamp = id ? camps.find(x => x.id === id) : null;
   $('c-code').value = editCamp?.code || ''; $('c-lib').value = editCamp?.libelle || '';
   $('c-d1').value = editCamp?.date_debut || ''; $('c-d2').value = editCamp?.date_fin || ''; $('c-st').value = editCamp?.statut || 'fermee';
   $('c-ray').innerHTML = '<option value="">— Choisir un rayon —</option>' + rayList.filter(r => r.actif !== false || String(r.id) === String(editCamp?.rayon_id)).map(r => `<option value="${esc(String(r.id))}">${esc(r.libelle)}</option>`).join('');
   $('c-ray').value = editCamp?.rayon_id != null ? String(editCamp.rayon_id) : '';
+  if (ME.isGestionnaire) { $('c-ray').value = ME.rayon_id != null ? String(ME.rayon_id) : ''; $('c-ray').disabled = true; } else $('c-ray').disabled = false;   // acheteur / expert : leur rayon uniquement
   $('m-camp').classList.add('on');
 }
 async function saveCamp() {
@@ -63,6 +65,7 @@ async function setStatut(id, statut) {
   if (error) return toast(humanError(error, 'campagnes'), 'err'); toast('Statut : ' + statut, 'ok'); loadCamps();
 }
 async function delCamp(id) {
+  if (!ME.isAdmin) return toast('La suppression d\'une campagne est réservée à l\'administrateur', 'err');
   if (!confirm('Supprimer cette campagne, ses articles et tous les engagements saisis ? Action irréversible.')) return;
   const { error } = await db.from('campagnes').delete().eq('id', id);
   if (error) return toast(humanError(error, 'campagnes'), 'err'); if (cur?.id === id) { cur = null; $('art-card').classList.add('hide'); } loadCamps();

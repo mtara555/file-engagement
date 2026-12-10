@@ -22,11 +22,13 @@ Application **statique** (HTML + JavaScript, sans build) publiée sur GitHub Pag
 `profiles.role` et `profiles.rayon_id` (sql/24) :
 | Rôle | Campagnes visibles | Données visibles | Droits |
 |---|---|---|---|
-| `admin` | toutes | tous les magasins | tout |
-| `acheteur` | toutes | tous les magasins | lecture + valider / rejeter les engagements soumis |
+| `admin` (directeur de filière / catégorie) | toutes | tous les magasins | tout |
+| `acheteur` (acheteur de rayon) | celles de **son rayon** | tous les magasins | **administre son rayon** : campagnes, articles, budgets, saisie, validation / rejet / réouverture / transfert |
+| `expert_zone` | celles de **son rayon** | magasins de **sa zone** (Centre, Nord, Orient, Sud) | idem, limité aux magasins de sa zone |
 | `controleur` | toutes | tous les magasins | lecture seule |
-| `directeur` (de magasin) | **toutes** (tous les rayons) | **son magasin uniquement** | lecture seule |
-| compte magasin = **manager de rayon** (`consultation` / `magasin`) | **celles de son rayon uniquement** (`profiles.rayon_id` = `campagnes.rayon_id`) | son magasin | saisie, enregistrement, soumission. **Sans rayon renseigné : aucune campagne** |
+| `directeur` (directeur magasin) | toutes | **son magasin** | lecture seule |
+| `consultation` (manager de rayon) | celles de **son rayon** | son magasin | saisie, enregistrement, soumission |
+Sans rayon (acheteur, expert, manager) ou sans zone (expert) : **aucune donnée**. Suppression d'une campagne ou d'un engagement, utilisateurs, référentiels, images en lot : **admin seul**.
 La sécurité réelle est côté base : RLS + triggers de verrouillage (`trg_engagement_verrou`, `trg_ligne_verrou`, **à ne jamais affaiblir**) ; le frontend ne fait que masquer.
 
 ## Base de données — scripts dans `sql/` (ordre d'exécution)

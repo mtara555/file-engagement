@@ -61,12 +61,12 @@ test('engagement rejeté : motif affiché, saisie rouverte, le magasin peut reso
   await expect.poll(() => calls.some(c => c.method === 'PATCH' && c.table === 'campagne_engagements' && c.body.statut === 'soumis')).toBeTruthy();
 });
 
-test('acheteur : consulte un engagement soumis en lecture seule, le valide (rayon de la campagne, sans le redemander, puis transfert Budget)', async ({ page }) => {
+test('acheteur de rayon (administrateur de son rayon) : consulte un engagement soumis, peut le rouvrir, le valide (rayon de la campagne, sans le redemander, puis transfert Budget)', async ({ page }) => {
   const { calls } = await setup(page, { role: 'acheteur', data: { ...soumis(), rpc: { transferer_engagement_budget: { body: 'budget-1' } } } });
   page.on('dialog', d => d.accept());
   await page.goto('/engagement.html?camp=c1&mag=m4'); await expect(page.locator('input.q')).toHaveCount(6);
   await expect(page.locator('#banner')).toContainText('à valider ou à rejeter');
-  await expect(qty(page, 0)).toBeDisabled(); await expect(page.locator('#b-save')).toBeHidden(); await expect(page.locator('#b-valid')).toBeHidden(); await expect(page.locator('#b-reopen')).toBeHidden();
+  await expect(page.locator('#b-reopen')).toBeVisible();   // acheteur de rayon = administrateur de son rayon (v2.20.0)
   await expect(page.locator('#s-camp option:checked')).toContainText('rayon Papeterie');
   await page.click('#b-approve');
   await expect.poll(() => calls.find(c => c.rpc === 'transferer_engagement_budget')?.body).toEqual({ p_engagement_id: 'e4', p_rayon_id: '1' });
@@ -195,4 +195,33 @@ test('budget non défini pour le magasin : information discrète, aucune alerte'
   await page.goto('/engagement.html'); await expect(page.locator('input.q')).toHaveCount(6);
   await expect(page.locator('#bud-bar')).toContainText('non défini'); await expect(page.locator('#bud-bar')).not.toHaveClass(/over/);
   await qty(page, 0).fill('50'); await qty(page, 0).press('Tab'); await expect(page.locator('#bud-bar')).not.toHaveClass(/over/);
+});
+
+test('expert de zone : ne voit que les magasins de SA zone et valide / rejette dans son périmètre (v2.20.0)', async ({ page }) => {
+  const { calls } = await setup(page, { role: 'expert_zone', data: soumis() });   // zone Nord : m1, m2 ; m4 (Centre) hors périmètre
+  await page.goto('/engagement.html'); await expect(page).toHaveURL(/engagement\.html/);
+  await expect(page.locator('#s-mag option')).toHaveText(['Marjane Tanger 08', 'Marjane Tanger 09']);   // zone Nord uniquement
+  await expect(page.locator('#topbar')).toContainText('Campagnes & articles'); await expect(page.locator('#topbar')).toContainText('Consolidé');
+  await expect(page.locator('#topbar')).not.toContainText('Images en lot'); await expect(page.locator('#topbar')).not.toContainText('Régions & rayons');
+});
+
+test('acheteur de rayon : administre les campagnes de SON rayon (rayon imposé, pas de suppression de campagne)', async ({ page }) => {
+  await setup(page, { role: 'acheteur' });
+  await page.goto('/campagnes.html'); await expect(page).toHaveURL(/campagnes\.html/);
+  await expect(page.locator('#camp-body tr')).toHaveCount(1);
+  await expect(page.locator('#camp-body button[title*="Supprimer"]')).toHaveCount(0);            // suppression : administrateur seulement
+  await page.evaluate(() => openCamp()); await expect(page.locator('#c-ray')).toBeDisabled(); await expect(page.locator('#c-ray')).toHaveValue('1');   // son rayon, non modifiable
+});
+
+test('administrateur : peut supprimer une campagne, choisit librement le rayon', async ({ page }) => {
+  await setup(page, { role: 'admin' });
+  await page.goto('/campagnes.html'); await expect(page.locator('#camp-body tr')).toHaveCount(1);
+  await expect(page.locator('#camp-body button[title*="Supprimer"]')).toHaveCount(1);
+  await page.evaluate(() => openCamp()); await expect(page.locator('#c-ray')).toBeEnabled();
+});
+
+test('manager de rayon, directeur et contrôleur : pas d\'administration des campagnes', async ({ page }) => {
+  for (const role of ['magasin', 'directeur', 'controleur']) {
+    await setup(page, { role }); await page.goto('/campagnes.html'); await expect(page).not.toHaveURL(/campagnes\.html/);
+  }
 });

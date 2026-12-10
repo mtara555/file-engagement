@@ -2,11 +2,11 @@
 const db = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON);
 /* Lecteurs globaux (tous les magasins). Le DIRECTEUR n'en fait plus partie : lecture seule limitée à SON magasin (tous les rayons).
    Les autres comptes sont des MANAGERS DE RAYON : leur magasin et leur rayon uniquement (profiles.rayon_id, sql/24). */
-const GLOBAL_ROLES = ['admin', 'controleur', 'acheteur'];
+const GLOBAL_ROLES = ['admin', 'controleur', 'acheteur', 'expert_zone'];   // non liés à un magasin ; la base limite les données (rayon, zone)
 const MAX_UNIVERS = 12, MAX_ART_UNIVERS = 500;   // limites métier : univers par campagne, articles par univers
 /* Rôles pouvant valider / rejeter un engagement soumis — DOIT rester identique à la fonction SQL est_validateur() (sql/18).
    Pour autoriser le directeur : l'ajouter ici ET dans est_validateur(). */
-const VALIDATEUR_ROLES = ['admin', 'acheteur'];
+const VALIDATEUR_ROLES = ['admin', 'acheteur', 'expert_zone'];   // valident / rejettent / rouvrent / transfèrent dans leur périmètre
 let ME = null; // profil courant
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -67,9 +67,9 @@ const statutLabel = s => STATUTS[s] || String(s ?? '').replace('_', ' ');
 const statutBadge = (s, extra = '') => `<span class="badge b-${esc(s)}">${esc(statutLabel(s))}${extra}</span>`;
 const EDITABLE = ['brouillon', 'rejete'];           // états où le magasin peut saisir
 /* Qui peut faire quoi (l'interface reflète les droits ; le serveur — RLS + triggers — reste l'autorité) */
-const canSubmit   = (e, c) => (ME.isAdmin || (ME.isManager && campagneOuverte(c))) && (!e || EDITABLE.includes(e.statut));
+const canSubmit   = (e, c) => (ME.canAdmin || (ME.isManager && campagneOuverte(c))) && (!e || EDITABLE.includes(e.statut));
 const canValidate = e => !!e && ME.isValidateur && e.statut === 'soumis';
-const canReopen   = e => !!e && ME.isAdmin && ['engage', 'soumis'].includes(e.statut);
+const canReopen   = e => !!e && ME.canAdmin && ['engage', 'soumis'].includes(e.statut);
 
 /* Motif obligatoire (5 caractères minimum), renvoie le texte ou null */
 function askMotif(titre) {
@@ -82,7 +82,7 @@ function askMotif(titre) {
 
 /* T2.5 — réouverture d'un engagement : motif obligatoire, journalisé côté serveur (sql/13 + sql/18) */
 async function rouvrirEngagement(id) {
-    if (!ME?.isAdmin) { toast('Réservé à l\'administrateur', 'err'); return false; }
+    if (!ME?.canAdmin) { toast('Réservé à l\'administrateur, à l\'acheteur de rayon et à l\'expert de zone', 'err'); return false; }
     const motif = askMotif('Motif de la réouverture'); if (!motif) return false;
     const { error } = await db.rpc('rouvrir_engagement', { p_id: id, p_motif: motif });
     if (error) { toast(humanError(error, 'réouverture'), 'err'); return false; }
@@ -143,6 +143,8 @@ async function requireAuth(activePage) {
     if (!p) { location.href = 'index.html'; return null; }
     ME = p; ME.email = session.user.email;
     ME.isAdmin = p.role === 'admin';
+    ME.isGestionnaire = ['acheteur', 'expert_zone'].includes(p.role);   // acheteur de rayon (son rayon) / expert de zone (son rayon + sa zone)
+    ME.canAdmin = ME.isAdmin || ME.isGestionnaire;                      // administre les campagnes et engagements de son périmètre
     ME.isGlobal = GLOBAL_ROLES.includes(p.role);
     ME.isDirecteur = p.role === 'directeur';
     ME.isManager = !ME.isGlobal && !ME.isDirecteur;   // manager de rayon (compte magasin)
@@ -156,7 +158,7 @@ function renderTopbar(active) {
     const links = [];
     if (!ME.isGlobal || ME.isAdmin) links.push(['engagement.html', ME.isDirecteur ? 'Engagements du magasin' : 'Mes engagements']);
     else if (ME.isValidateur) links.push(['engagement.html', 'Validation des engagements']);
-    if (ME.isAdmin) links.push(['campagnes.html', 'Campagnes & articles']);
+    if (ME.canAdmin) links.push(['campagnes.html', 'Campagnes & articles']);
     if (ME.isAdmin) links.push(['images.html', 'Images en lot'], ['referentiels.html', 'Régions & rayons']);
     if (ME.isGlobal || ME.isDirecteur) links.push(['consolide.html', 'Consolidé & exports']);
     if (ME.isGlobal || ME.isDirecteur) links.push(['dashboard-campagnes.html', 'Tableau de bord']);

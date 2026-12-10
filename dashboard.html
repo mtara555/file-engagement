@@ -347,11 +347,12 @@ body { font-family:'Segoe UI',Arial,sans-serif; background:var(--off); min-heigh
                 <input type="text" id="search-user" placeholder="🔍 Rechercher un utilisateur…" oninput="filterUsers()">
                 <select id="filter-role" onchange="filterUsers()">
                     <option value="">Tous les rôles</option>
-                    <option value="admin">Administrateur</option>
-                    <option value="directeur">Directeur</option>
-                    <option value="acheteur">Responsable Achats</option>
-                    <option value="controleur">Contrôleur</option>
-                    <option value="consultation">Magasin / Consultation</option>
+                    <option value="admin">Administrateur (directeur de filière / catégorie)</option>
+                    <option value="acheteur">Acheteur de rayon</option>
+                    <option value="expert_zone">Expert de zone</option>
+                    <option value="directeur">Directeur magasin</option>
+                    <option value="consultation">Manager de rayon (magasin)</option>
+                    <option value="controleur">Contrôleur de gestion</option>
                 </select>
                 <button class="btn btn-primary" onclick="openModalUser()">+ Nouvel utilisateur</button>
             </div>
@@ -529,19 +530,24 @@ body { font-family:'Segoe UI',Arial,sans-serif; background:var(--off); min-heigh
                 <div class="form-row">
                     <label>Rôle *</label>
                     <select id="u-role">
-                        <option value="consultation">Magasin / Consultation</option>
-                        <option value="acheteur">Responsable Achats</option>
-                        <option value="controleur">Contrôleur de Gestion</option>
-                        <option value="directeur">Directeur Hypermarché</option>
-                        <option value="admin">Administrateur Groupe</option>
+                        <option value="consultation">Manager de rayon (magasin : son rayon + son magasin, passation d'engagement)</option>
+                        <option value="directeur">Directeur magasin (consultation de son magasin)</option>
+                        <option value="acheteur">Acheteur de rayon (administre son rayon, tous les magasins)</option>
+                        <option value="expert_zone">Expert de zone (administre son rayon dans sa zone)</option>
+                        <option value="controleur">Contrôleur de gestion (lecture globale)</option>
+                        <option value="admin">Administrateur (directeur de filière / catégorie)</option>
                     </select>
                 </div>
                 <div class="form-row">
                     <label>Magasin</label>
                     <select id="u-magasin"></select>
                 </div>
+                <div class="form-row" id="u-zone-row" style="display:none">
+                    <label>Zone <span style="font-weight:400;color:var(--gray)">(expert de zone : ne gère que les magasins de sa zone)</span></label>
+                    <select id="u-zone"><option value="">— Aucune —</option><option>Centre</option><option>Nord</option><option>Orient</option><option>Sud</option></select>
+                </div>
                 <div class="form-row" id="u-rayon-row">
-                    <label>Rayon <span style="font-weight:400;color:var(--gray)">(manager de rayon — module Campagnes : ne verra que les campagnes de ce rayon)</span></label>
+                    <label>Rayon <span style="font-weight:400;color:var(--gray)">(manager de rayon, acheteur de rayon, expert de zone — module Campagnes : uniquement les campagnes de ce rayon)</span></label>
                     <select id="u-rayon"><option value="">— Aucun —</option></select>
                 </div>
             </div>
@@ -818,6 +824,10 @@ body { font-family:'Segoe UI',Arial,sans-serif; background:var(--off); min-heigh
                     <label>Région</label>
                     <select id="mag-region"></select>
                 </div>
+                <div class="form-row" id="mag-zone-row" style="display:none">
+                    <label>Zone <span style="font-weight:400;color:var(--gray)">(experts de zone)</span></label>
+                    <select id="mag-zone"><option value="">— Aucune —</option><option>Centre</option><option>Nord</option><option>Orient</option><option>Sud</option></select>
+                </div>
             </div>
             <div class="form-row">
                 <label>Nom du Magasin *</label>
@@ -983,6 +993,13 @@ let allEngagements = [];
 let editUserId  = null;
 let desactUserId = null;
 let rayonOk = false;   // colonne profiles.rayon_id disponible (sql/24)
+let zoneOk = false, zoneProbed = false;    // colonnes profiles.zone / magasins.zone disponibles (sql/26)
+async function probeZone() { if (zoneProbed) return; zoneProbed = true; zoneOk = !(await db.from('profiles').select('zone').limit(1)).error; }
+function majRoleUser() {   // rayon / zone affichés selon le rôle choisi
+    const r = document.getElementById('u-role').value;
+    document.getElementById('u-rayon-row').style.display = rayonOk && ['consultation','acheteur','expert_zone'].includes(r) ? '' : 'none';
+    document.getElementById('u-zone-row').style.display  = zoneOk && r === 'expert_zone' ? '' : 'none';
+}
 
 // ── Init ───────────────────────────────────────────────────────
 (async () => {
@@ -1253,7 +1270,8 @@ async function loadUsers() {
     });
     // Rayon du compte (sql/24_acces_rayon_magasin.sql) : champ masqué tant que le script n'est pas exécuté
     rayonOk = !(await db.from('profiles').select('rayon_id').limit(1)).error;
-    document.getElementById('u-rayon-row').style.display = rayonOk ? '' : 'none';
+    await probeZone();
+    document.getElementById('u-role').onchange = majRoleUser;
     if (rayonOk) {
         const { data: rys } = await db.from('rayons').select('id,libelle').order('libelle');
         document.getElementById('u-rayon').innerHTML = '<option value="">— Aucun —</option>' + (rys||[]).map(r => `<option value="${r.id}">${r.libelle}</option>`).join('');
@@ -1327,6 +1345,7 @@ function openModalUser(userId=null) {
         document.getElementById('u-role').value = 'consultation';
         document.getElementById('u-magasin').value = '';
         document.getElementById('u-rayon').value = '';
+        document.getElementById('u-zone').value = '';
     } else {
         const u = allUsers.find(x=>x.id===userId);
         if (!u) return;
@@ -1341,8 +1360,10 @@ function openModalUser(userId=null) {
         document.getElementById('u-role').value      = u.role||'consultation';
         document.getElementById('u-magasin').value   = u.magasin_id||'';
         document.getElementById('u-rayon').value     = u.rayon_id||'';
+        document.getElementById('u-zone').value      = u.zone||'';
         document.getElementById('u-telephone').value = u.telephone||'';
     }
+    majRoleUser();
     modal.classList.add('open');
 }
 function closeModalUser() { document.getElementById('modal-user').classList.remove('open'); }
@@ -1355,12 +1376,14 @@ async function saveUser() {
     const role      = document.getElementById('u-role').value;
     const magasinId = document.getElementById('u-magasin').value || null;
     const rayonId   = document.getElementById('u-rayon').value || null;
-    const rayonCol  = rayonOk ? { rayon_id: rayonId } : {};   // colonne profiles.rayon_id (sql/24)
+    const zoneVal   = document.getElementById('u-zone').value || null;
+    const rayonCol  = { ...(rayonOk ? { rayon_id: ['consultation','acheteur','expert_zone'].includes(role) ? rayonId : null } : {}), ...(zoneOk ? { zone: role === 'expert_zone' ? zoneVal : null } : {}) };   // profiles.rayon_id (sql/24), profiles.zone (sql/26)
     const telephone = document.getElementById('u-telephone').value.trim();
     const alertEl   = document.getElementById('modal-alert');
 
     if (!nom) { showAlert('Le nom est obligatoire.', 'error'); return; }
-    if (rayonOk && role === 'consultation' && magasinId && !rayonId && !confirm('Ce compte magasin n\'a pas de rayon : il ne verra AUCUNE campagne (module Campagnes). Enregistrer quand même ?')) return;
+    if (rayonOk && ['consultation','acheteur','expert_zone'].includes(role) && !rayonId && !confirm('Ce compte n\'a pas de rayon : il ne verra AUCUNE campagne (module Campagnes). Enregistrer quand même ?')) return;
+    if (zoneOk && role === 'expert_zone' && !zoneVal && !confirm('Un expert de zone sans zone ne verra AUCUN magasin. Enregistrer quand même ?')) return;
 
     if (editUserId) {
         // Mise à jour profil uniquement
@@ -1520,7 +1543,8 @@ function filterMagasins() {
     renderMagasins(filtered);
 }
 
-function openModalMag(magId=null) {
+async function openModalMag(magId=null) {
+    await probeZone();
     editMagId = magId;
     document.getElementById('modal-mag-alert').style.display = 'none';
     if (!magId) {
@@ -1529,6 +1553,7 @@ function openModalMag(magId=null) {
         ['mag-code','mag-nom','mag-adresse','mag-telephone'].forEach(id => document.getElementById(id).value='');
         document.getElementById('mag-budget').value = '0';
         document.getElementById('mag-region').value = '';
+        document.getElementById('mag-zone').value = '';
     } else {
         const m = allMagasins.find(x=>x.id===magId);
         if (!m) return;
@@ -1540,7 +1565,9 @@ function openModalMag(magId=null) {
         document.getElementById('mag-telephone').value = m.telephone||'';
         document.getElementById('mag-budget').value    = m.budget_annuel||0;
         document.getElementById('mag-region').value    = m.region_id||'';
+        document.getElementById('mag-zone').value      = m.zone||'';
     }
+    document.getElementById('mag-zone-row').style.display = zoneOk ? '' : 'none';
     document.getElementById('modal-mag').classList.add('open');
 }
 function closeModalMag() { document.getElementById('modal-mag').classList.remove('open'); }
@@ -1556,7 +1583,7 @@ async function saveMag() {
 
     if (!code || !nom) { showMagAlert('Code et nom obligatoires.','error'); return; }
 
-    const payload = { code, nom, adresse, telephone, budget_annuel: budget, region_id: regionId };
+    const payload = { code, nom, adresse, telephone, budget_annuel: budget, region_id: regionId, ...(zoneOk ? { zone: document.getElementById('mag-zone').value || null } : {}) };   // magasins.zone (sql/26)
 
     let error;
     if (editMagId) {

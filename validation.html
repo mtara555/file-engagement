@@ -968,7 +968,7 @@ function showTab(id, btn) {
 }
 function fmtDate(d) { return d ? new Date(d).toLocaleDateString('fr-FR') : '—'; }
 function fmtMAD(v)  { return Math.round(v||0).toLocaleString('fr-FR'); }
-function roleLabel(r)   { return {admin:'Administrateur',directeur:'Directeur',acheteur:'Resp. Achats',controleur:'Contrôleur',consultation:'Consultation'}[r]||r; }
+function roleLabel(r)   { return {admin:'Administrateur',directeur:'Directeur magasin',acheteur:'Acheteur de rayon',expert_zone:'Expert de zone',controleur:'Contrôleur',consultation:'Manager de rayon'}[r]||r; }
 function statutLabel(s) { return {brouillon:'Brouillon',en_attente:'En attente',valide_directeur:'Val. Directeur',valide_achats:'Val. Achats',refuse:'Refusé',cloture:'Clôturé'}[s]||s; }
 function actionLabel(a) { return {soumettre:'Soumettre',valider_directeur:'Valider (Directeur)',valider_achats:'Valider (Achats)',refuser:'Refuser',cloture:'Clôturer'}[a]||a; }
 

@@ -34,3 +34,5 @@ Toute modification de politique ou de trigger : test en recette → revue → sc
 | `campagne_budgets` | lecteurs globaux ; directeur de CE magasin ; manager (son magasin + campagne de son rayon) | admin et acheteur (`est_validateur()`) |
 
 **Vue `v_campagne_suivi`** : limitée au magasin du compte (hors lecteurs globaux). Le directeur n'est plus un lecteur global depuis sql/24.
+
+**Depuis sql/26** : campagnes / articles en écriture : admin, acheteur et expert de zone pour leur rayon (suppression d'une campagne : admin seul) ; engagements, lignes et budgets : admin, acheteur (tous magasins de son rayon), expert de zone (magasins de sa zone) ; suppression d'un engagement : admin seul ; `rouvrir_engagement` et `transferer_engagement_budget` vérifient le périmètre (`peut_gerer`).

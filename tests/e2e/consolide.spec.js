@@ -29,7 +29,15 @@ test('consolidé : l\'acheteur voit « Valider / Rejeter » sur un engagement so
   await page.selectOption('#f-st', 'soumis'); await expect(page.locator('#b-suivi tr')).toHaveCount(1);
   await expect(page.locator('#b-suivi')).toContainText('Soumis');
   await expect(page.locator('#b-suivi button', { hasText: 'Valider' })).toBeVisible(); await expect(page.locator('#b-suivi button', { hasText: 'Rejeter' })).toBeVisible();
-  await expect(page.locator('#b-suivi button', { hasText: 'Rouvrir' })).toHaveCount(0);
+  await expect(page.locator('#b-suivi button', { hasText: 'Rouvrir' })).toHaveCount(1);   // acheteur de rayon = administrateur de son rayon (v2.20.0)
+});
+
+test('consolidé : le contrôleur et le directeur voient le suivi sans aucune action (lecture seule)', async ({ page }) => {
+  for (const role of ['controleur', 'directeur']) {
+    await setup(page, { role, data: { campagne_engagements: [{ id: 'e4', campagne_id: 'c1', magasin_id: 'm4', statut: 'soumis', soumis_le: new Date().toISOString() }], campagne_lignes: [{ engagement_id: 'e4', article_id: 'a0', colis: 2 }] } });
+    await page.goto('/consolide.html'); await expect(page.locator('#b-suivi tr').first()).toBeVisible();
+    for (const b of ['Valider', 'Rejeter', 'Rouvrir']) await expect(page.locator('#b-suivi button', { hasText: b })).toHaveCount(0);
+  }
 });
 
 test('consolidé : l\'admin peut rouvrir un engagement soumis ou validé', async ({ page }) => {
@@ -78,6 +86,7 @@ test('budgets par magasin : l\'acheteur saisit, applique à tous, supprime, impo
   await expect.poll(() => (calls.find(c => c.method === 'POST' && c.table === 'campagne_budgets') || {}).body?.length).toBe(4);
   const up = calls.find(c => c.method === 'POST' && c.table === 'campagne_budgets').body;
   expect(up.every(r => r.campagne_id === 'c1' && r.montant === 2500)).toBeTruthy(); expect(calls.find(c => c.method === 'POST' && c.table === 'campagne_budgets').query).toContain('on_conflict=campagne_id');
+  await expect(page.locator('.bud-in').nth(0)).toHaveValue('300');   // rechargement terminé (le mock conserve la première valeur) avant l'import
   // import Excel : codes de magasin (insensible à la casse), magasin inconnu signalé
   const ws = XLSX.utils.aoa_to_sheet([['CODE', 'MAGASIN', 'BUDGET (DH)'], ['TNG08', 'x', 7000], ['cas02', 'y', '8 000,50'], ['XXX99', 'z', 1]]), wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Budgets');
   await page.setInputFiles('#bud-xl', { name: 'BUDGETS.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' })) });

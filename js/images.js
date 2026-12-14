@@ -73,7 +73,7 @@ async function start() {
 async function completerDepuisAutres() {
   await withBusy('b-comp', 'Recherche…', async () => {
     const n = await propagerImages($('s-camp').value, 'depuis', false);
-    if (n === null) return toast('Fonction indisponible : exécutez sql/15_propager_images.sql dans Supabase', 'err');
+    if (n === null) return toast('Fonction indisponible : exécutez sql/migrations/15_propager_images.sql dans Supabase', 'err');
     toast(n + ' article(s) complété(s) avec une image d\'une autre campagne', n ? 'ok' : '');
     await loadArts();
   });

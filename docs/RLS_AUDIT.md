@@ -1,6 +1,6 @@
 # Audit et documentation des politiques RLS — module Campagnes (T2.4)
 
-Source : scripts `sql/10`, `11`, `12`, `13`, `18`, `19` (cycle de vie brouillon / soumis / engagé / rejeté ; fonction `est_validateur()`). **Cet état documente les scripts ; l'état réel de la base doit être confirmé avec `sql/90_audit_rls.sql`** (écarts à reporter dans le « document d'écart » de la Phase 0.2).
+Source : scripts `sql/10`, `11`, `12`, `13`, `18`, `19` (cycle de vie brouillon / soumis / engagé / rejeté ; fonction `est_validateur()`). **Cet état documente les scripts ; l'état réel de la base doit être confirmé avec `sql/audit/90_audit_rls.sql`** (écarts à reporter dans le « document d'écart » de la Phase 0.2).
 
 Fonctions de rôle (toutes `security definer`, `search_path = public`) : `est_admin()` (profil.role = admin), `est_lecteur_global()` (admin, contrôleur, directeur, acheteur), `est_mon_magasin(id)` (profil.magasin_id = id).
 
@@ -23,7 +23,7 @@ Fonctions de rôle (toutes `security definer`, `search_path = public`) : `est_ad
 
 ## Points d'attention relevés
 1. **Storage : pas de politique SELECT** pour `authenticated` alors que le code envoie avec `upsert: true` → échec « new row violates row-level security policy » à l'envoi d'images. Correctif : voir CHANGELOG 2.2.0.
-2. **`profiles`** n'est pas défini dans ces scripts : toute la sécurité repose sur `profiles.role`. Vérifier (requête 2 de `sql/90_audit_rls.sql`) qu'**aucune politique ne permet à un utilisateur de modifier son propre `role` ou `magasin_id`**.
+2. **`profiles`** n'est pas défini dans ces scripts : toute la sécurité repose sur `profiles.role`. Vérifier (requête 2 de `sql/audit/90_audit_rls.sql`) qu'**aucune politique ne permet à un utilisateur de modifier son propre `role` ou `magasin_id`**.
 3. Les politiques `eng_upd` / `lig_wr` autorisent l'écriture au magasin concerné au niveau RLS ; la limitation « campagne ouverte / non validé » est assurée **uniquement par les triggers** → leur présence est critique (requête 3).
 4. `regions` / `rayons` : confirmer qu'une politique de lecture existe pour les utilisateurs connectés.
 5. Les acheteurs / directeurs / contrôleurs voient tous les magasins (lecture seule) — conforme au besoin « Consolidé ».
@@ -34,5 +34,7 @@ Toute modification de politique ou de trigger : test en recette → revue → sc
 | `campagne_budgets` | lecteurs globaux ; directeur de CE magasin ; manager (son magasin + campagne de son rayon) | admin et acheteur (`est_validateur()`) |
 
 **Vue `v_campagne_suivi`** : limitée au magasin du compte (hors lecteurs globaux). Le directeur n'est plus un lecteur global depuis sql/24.
+
+**Contrôle automatique** : `sql/audit/90_audit_rls.sql` vérifie ces politiques (17 attendues, dont `schema_migrations.mig_sel`), l'absence de politique inattendue ou ouverte aux non-connectés, les triggers, les fonctions `SECURITY DEFINER`, les vues et les droits Storage. Règles de fonctionnement : `docs/GOUVERNANCE_SQL.md`.
 
 **Depuis sql/26** : campagnes / articles en écriture : admin, acheteur et expert de zone pour leur rayon (suppression d'une campagne : admin seul) ; engagements, lignes et budgets : admin, acheteur (tous magasins de son rayon), expert de zone (magasins de sa zone) ; suppression d'un engagement : admin seul ; `rouvrir_engagement` et `transferer_engagement_budget` vérifient le périmètre (`peut_gerer`).

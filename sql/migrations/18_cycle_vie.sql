@@ -4,6 +4,7 @@
 --                  |-> rejete -> (soumis | brouillon)
 --   engage / soumis -> brouillon : réouverture ADMIN avec motif obligatoire
 --
+-- Prérequis : sql/migrations/10 à 17.
 -- À exécuter dans Supabase > SQL Editor APRÈS 10 à 17. Relançable.
 -- ⚠ SAUVEGARDER LA BASE AVANT EXÉCUTION (production).
 -- Migration NON DESTRUCTIVE : les engagements 'brouillon' et 'engage'
@@ -237,7 +238,7 @@ create index if not exists idx_camp_jou_eng      on public.campagne_journal(enga
 -- select pg_get_constraintdef(oid) from pg_constraint where conname = 'campagne_engagements_statut_check';
 --
 -- ANNULATION (si besoin, avant tout usage de 'soumis' / 'rejete') :
---   réexécuter sql/10_campagnes.sql (§3 et §4) et sql/13_reouverture_motif.sql, puis :
+--   réexécuter sql/migrations/10_campagnes.sql (§3 et §4) et sql/migrations/13_reouverture_motif.sql, puis :
 --   alter table public.campagne_engagements drop constraint campagne_engagements_statut_check;
 --   alter table public.campagne_engagements add constraint campagne_engagements_statut_check
 --     check (statut in ('brouillon','engage'));

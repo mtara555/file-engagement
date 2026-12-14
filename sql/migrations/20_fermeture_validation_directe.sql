@@ -192,4 +192,4 @@ end $$;
 revoke all on function public.transferer_engagement_budget(uuid, text) from public, anon;
 grant execute on function public.transferer_engagement_budget(uuid, text) to authenticated;
 
--- ANNULATION : réexécuter sql/18_cycle_vie.sql (§5) et sql/17_fournisseurs_articles.sql (fonction de transfert).
+-- ANNULATION : réexécuter sql/migrations/18_cycle_vie.sql (§5) et sql/migrations/17_fournisseurs_articles.sql (fonction de transfert).

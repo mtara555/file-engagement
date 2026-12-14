@@ -133,5 +133,5 @@ grant execute on function public.transferer_engagement_budget(uuid, text) to aut
 -- CONTRÔLES (lecture seule) :
 --   select code, rayon_id from public.campagnes order by created_at desc;      -- rayon_id renseigné ?
 --   select count(*) from public.campagnes where rayon_id is null;               -- à renseigner à la main
--- ANNULATION : réexécuter sql/20_fermeture_validation_directe.sql (§2) ;
+-- ANNULATION : réexécuter sql/migrations/20_fermeture_validation_directe.sql (§2) ;
 --   alter table public.campagnes drop column rayon_id;   (facultatif)

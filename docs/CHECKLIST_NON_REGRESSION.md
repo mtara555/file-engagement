@@ -63,9 +63,15 @@ Version testée : ______  Testeur : ______  Date : ______
 | 48 | Directeur magasin | consulte toutes les campagnes, données de son magasin seul, aucune action | |
 | 49 | Manager de rayon | saisit et soumet pour son rayon et son magasin ; ne peut pas valider lui-même | |
 | 50 | Comptes sans rayon / expert sans zone / magasin sans zone | aucune donnée visible (message explicite) | |
+| 51 | Audit `sql/audit/90_audit_rls.sql` (après chaque migration, puis chaque mois) | ligne RÉSUMÉ = OK, 0 alerte | |
+| 52 | `select * from public.etat_migrations();` | aucune ligne « MANQUANTE » ni « à appliquer » | |
+| 53 | Pull Request contenant une migration | workflow Tests vert (`check:sql` + tests de bout en bout) | |
+| 51 | Gouvernance SQL : `sql/audit/90_audit_rls.sql` | première ligne `SYNTHÈSE | OK` (0 alerte) ; toute alerte est corrigée par une migration, pas dans le tableau de bord | |
+| 52 | Registre : `select * from public.etat_migrations();` | aucune ligne « MANQUANTE : à exécuter » | |
+| 53 | Pull Request avec une migration | `npm run check:sql` vert (numérotation, en-tête, CHANGELOG, aucune remise à zéro) | |
 | 31 | Consolidé | filtre et colonne Univers, graphique « Valeur par univers », colonne UNIVERS dans l'export Excel | |
 
 ## Sécurité (à vérifier à chaque livraison SQL)
-- `sql/90_audit_rls.sql` : RLS active sur toutes les tables `campagne_*`, triggers `trg_engagement_verrou` / `trg_ligne_verrou` présents et actifs.
+- `sql/audit/90_audit_rls.sql` : RLS active sur toutes les tables `campagne_*`, triggers `trg_engagement_verrou` / `trg_ligne_verrou` présents et actifs.
 - Test négatif : un compte magasin ne peut ni rouvrir, ni modifier un engagement validé, ni écrire dans une campagne fermée (essayer aussi directement via l'API).
 - Aucune clé `service_role` dans le dépôt.

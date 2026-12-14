@@ -1,6 +1,6 @@
-let pvOk = false;    // colonnes campagne_articles.pv / mge / pv_promo / mge_nette (sql/23_prix_vente_marges.sql)
-let univOk = false;  // colonne campagne_articles.univers disponible (sql/22_univers_articles.sql)
-let rayOk = false;   // colonne campagnes.rayon_id disponible (sql/21_rayon_campagne.sql)
+let pvOk = false;    // colonnes campagne_articles.pv / mge / pv_promo / mge_nette (sql/migrations/23_prix_vente_marges.sql)
+let univOk = false;  // colonne campagne_articles.univers disponible (sql/migrations/22_univers_articles.sql)
+let rayOk = false;   // colonne campagnes.rayon_id disponible (sql/migrations/21_rayon_campagne.sql)
 let camps = [], cur = null, arts = [], editCamp = null, editArt = null, pending = null;
 const closeM = id => $(id).classList.remove('on');
 
@@ -98,7 +98,7 @@ function refreshUniv() {
   $('dl-univ').innerHTML = noms.map(u => `<option value="${esc(u)}">`).join('');
   $('univ-sum').innerHTML = noms.length || cnt[''] ? '<b>' + noms.length + ' univers</b> : ' + noms.map(u => esc(u) + ' (' + cnt[u] + ')').join(' · ') + (cnt[''] ? ' · <span class="badge b-retard">' + cnt[''] + ' article(s) sans univers</span>' : '') : '';
 }
-/* Fournisseur par article (sql/17_fournisseurs_articles.sql) : fouOk = colonne disponible */
+/* Fournisseur par article (sql/migrations/17_fournisseurs_articles.sql) : fouOk = colonne disponible */
 let fouList = null, fouOk = false;
 async function loadFou() {
   if (fouList) return;
@@ -193,7 +193,7 @@ async function importXlsx(inp) {
   try {
     pending = await parseMaquette(f);
     const nouveaux = pending.articles.filter(a => !arts.some(x => x.cle === a.cle)).length;
-    $('imp-info').innerHTML = `Onglet <b>${esc(pending.sheet)}</b> : <b>${pending.articles.length}</b> articles détectés (dont <b>${nouveaux}</b> nouveaux) pour la campagne <b>${esc(cur.code)}</b>.${pending.blocks.length ? '<br>Magasins détectés dans le fichier : ' + pending.blocks.length + '.' : ''}${!pvOk && pending.articles.some(a => a.pv != null || a.mge != null || a.pv_promo != null || a.mge_nette != null) ? '<br><b>⚠ PV / marges détectés mais non enregistrés : exécutez d\'abord sql/23_prix_vente_marges.sql.</b>' : ''}`;
+    $('imp-info').innerHTML = `Onglet <b>${esc(pending.sheet)}</b> : <b>${pending.articles.length}</b> articles détectés (dont <b>${nouveaux}</b> nouveaux) pour la campagne <b>${esc(cur.code)}</b>.${pending.blocks.length ? '<br>Magasins détectés dans le fichier : ' + pending.blocks.length + '.' : ''}${!pvOk && pending.articles.some(a => a.pv != null || a.mge != null || a.pv_promo != null || a.mge_nette != null) ? '<br><b>⚠ PV / marges détectés mais non enregistrés : exécutez d\'abord sql/migrations/23_prix_vente_marges.sql.</b>' : ''}`;
     if (univOk) $('imp-univ').value = $('f-univ').value && $('f-univ').value !== '__none' ? $('f-univ').value : '';   // une maquette = un univers
     $('m-imp').classList.add('on');
   } catch (e) { toast(humanError(e, 'campagnes'), 'err'); }

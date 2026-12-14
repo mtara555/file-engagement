@@ -8,7 +8,7 @@ const tab = t => { document.querySelectorAll('.tabs button').forEach(b => b.clas
 async function load() {
   const [r, y, f, m] = await Promise.all([db.from('regions').select('*').order('nom'), db.from('rayons').select('*').order('libelle'),
     db.from('familles').select('id,libelle').order('libelle'), fetchAll(() => db.from('magasins').select('id,region_id').order('id'))]);
-  if (r.error || y.error) return toast(humanError(r.error || y.error, 'référentiels') + ' — exécutez sql/12_regions_rayons.sql', 'err');
+  if (r.error || y.error) return toast(humanError(r.error || y.error, 'référentiels') + ' — exécutez sql/migrations/12_regions_rayons.sql', 'err');
   regs = r.data || []; rays = y.data || []; fams = f.data || []; cnt = {}; m.forEach(x => { if (x.region_id) cnt[x.region_id] = (cnt[x.region_id] || 0) + 1; });
   $('y-fam').innerHTML = '<option value="">—</option>' + fams.map(x => `<option value="${x.id}">${esc(x.libelle)}</option>`).join('');
   renderReg(); renderRay();

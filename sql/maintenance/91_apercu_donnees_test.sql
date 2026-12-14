@@ -1,6 +1,6 @@
 -- =====================================================================
 -- APERÇU (LECTURE SEULE) — ce que contient la base avant une réinitialisation
--- À lancer AVANT sql/92_reinitialisation_tests.sql. Ne modifie rien.
+-- À lancer AVANT sql/maintenance/92_reinitialisation_tests.sql. Ne modifie rien.
 -- =====================================================================
 select 'Campagnes'                                   as donnee, count(*) as nb from public.campagnes
 union all select 'Articles de campagne',               count(*) from public.campagne_articles

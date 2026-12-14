@@ -1,5 +1,5 @@
 name: Tests
-# Exécute les tests de bout en bout sur chaque Pull Request (aucun accès à Supabase : API simulée).
+# Contrôle la gouvernance SQL puis exécute les tests de bout en bout sur chaque Pull Request (aucun accès à Supabase : API simulée).
 # N'affecte pas le déploiement GitHub Pages.
 on:
   pull_request:
@@ -11,6 +11,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
+      - run: node scripts/check-migrations.js   # gouvernance SQL (Phase 4) : migrations numérotées, documentées, sans trou ni remise à zéro
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: npm test

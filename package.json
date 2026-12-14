@@ -1,10 +1,12 @@
 {
   "name": "file-engagement",
-  "version": "2.20.0",
+  "version": "2.21.0",
   "private": true,
   "description": "File Engagement (Marjane) — application statique GitHub Pages ; ce package ne sert qu'aux tests automatisés.",
   "scripts": {
     "serve": "node tests/server.js",
+    "check:sql": "node scripts/check-migrations.js",
+    "pretest": "node scripts/check-migrations.js",
     "test": "playwright test",
     "test:install": "playwright install chromium"
   },

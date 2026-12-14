@@ -27,3 +27,17 @@ test('le menu sépare Campagnes et Budgets (ancien) pour l\'admin', async ({ pag
   await expect(page.locator('#topbar a', { hasText: 'Tableau de bord' })).toHaveAttribute('href', 'dashboard-campagnes.html');
   await expect(page.locator('#topbar a', { hasText: 'Budgets (ancien)' })).toHaveAttribute('href', 'dashboard.html');
 });
+
+test('profil introuvable ou illisible (ex. compte créé sans profil) : message clair, déconnexion, AUCUNE boucle de redirections (v2.20.1)', async ({ page }) => {
+  const { db } = await setup(page, { role: 'expert_zone' });
+  db.profiles.length = 0;                                            // le compte est connecté mais son profil n'est pas lisible (406)
+  let nav = 0; page.on('framenavigated', f => { if (f === page.mainFrame()) nav++; });
+  await page.goto('/consolide.html');
+  await expect(page).toHaveURL(/index\.html\?err=profil/);
+  await expect(page.locator('#msg')).toContainText('Profil introuvable');
+  const n = nav; await page.waitForTimeout(1500);
+  expect(nav).toBe(n);                                               // la page ne clignote plus : plus aucune navigation
+  await expect(page).toHaveURL(/index\.html\?err=profil/);
+  await page.goto('/index.html'); await page.waitForTimeout(800);   // même avec une session résiduelle : pas de boucle
+  await expect(page.locator('#msg')).toContainText('Profil introuvable'); await expect(page).toHaveURL(/index\.html/);
+});

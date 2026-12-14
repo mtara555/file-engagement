@@ -139,8 +139,8 @@ function campagneOuverte(c) {
 async function requireAuth(activePage) {
     const { data: { session } } = await db.auth.getSession();
     if (!session) { location.href = 'index.html'; return null; }
-    const { data: p } = await db.from('profiles').select('*, magasin:magasins(id,nom,code)').eq('id', session.user.id).single();
-    if (!p) { location.href = 'index.html'; return null; }
+    const { data: p } = await db.from('profiles').select('*, magasin:magasins(id,nom,code)').eq('id', session.user.id).maybeSingle();
+    if (!p) { await db.auth.signOut(); location.href = 'index.html?err=profil'; return null; }   // profil introuvable / illisible : on déconnecte (sinon boucle de redirections)
     ME = p; ME.email = session.user.email;
     ME.isAdmin = p.role === 'admin';
     ME.isGestionnaire = ['acheteur', 'expert_zone'].includes(p.role);   // acheteur de rayon (son rayon) / expert de zone (son rayon + sa zone)
@@ -318,7 +318,7 @@ function resizeImg(file, max = 700) {
     c.toBlob(b => b ? ok(b) : ko(new Error('Image illisible')), 'image/jpeg', .82); }; im.onerror = () => ko(new Error('Image illisible')); im.src = URL.createObjectURL(file); });
 }
 
-/* ===== Transfert d'un engagement de campagne vers le module Budgets (sql/14_transfert_budget.sql) ===== */
+/* ===== Transfert d'un engagement de campagne vers le module Budgets (sql/migrations/14_transfert_budget.sql) ===== */
 async function choisirRayon() {
     const { data, error } = await db.from('rayons').select('id,code,libelle').order('libelle');
     if (error) { toast(humanError(error, 'rayons'), 'err'); return null; }
@@ -341,7 +341,7 @@ async function transfererVersBudget(engId, rayonId) {
     const { data, error } = await db.rpc('transferer_engagement_budget', { p_engagement_id: engId, p_rayon_id: rayonId == null ? null : String(rayonId) });
     if (error) {
         if (error.code === 'PGRST202' || /could not find the function/i.test(error.message || ''))
-            toast('Transfert Budget indisponible : script sql/14_transfert_budget.sql non installé. L\'engagement reste validé dans la campagne.', 'err');
+            toast('Transfert Budget indisponible : script sql/migrations/14_transfert_budget.sql non installé. L\'engagement reste validé dans la campagne.', 'err');
         else toast('Transfert vers le Budget impossible : ' + humanError(error, 'transfert budget'), 'err');
         return false;
     }
@@ -349,11 +349,11 @@ async function transfererVersBudget(engId, rayonId) {
     toast(n > 1 ? `Transféré au Budget : ${n} engagements (un par fournisseur), soumis pour validation` : 'Engagement transféré au Budget (soumis pour validation)', 'ok'); return true;
 }
 
-/* ===== Partage des images entre campagnes (sql/15_propager_images.sql) : renvoie le nombre d'articles mis à jour, ou null si indisponible ===== */
+/* ===== Partage des images entre campagnes (sql/migrations/15_propager_images.sql) : renvoie le nombre d'articles mis à jour, ou null si indisponible ===== */
 async function propagerImages(campId, sens, remplacer) {
     const { data, error } = await db.rpc('propager_images', { p_campagne_id: campId, p_sens: sens, p_remplacer: !!remplacer });
     if (error) {
-        if (error.code === 'PGRST202' || /could not find the function/i.test(error.message || '')) { console.warn('sql/15_propager_images.sql non installé'); return null; }
+        if (error.code === 'PGRST202' || /could not find the function/i.test(error.message || '')) { console.warn('sql/migrations/15_propager_images.sql non installé'); return null; }
         toast('Partage des images impossible : ' + humanError(error, 'propager images'), 'err'); return null;
     }
     return data || 0;

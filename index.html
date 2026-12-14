@@ -172,6 +172,7 @@ const db = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON);
 
 // Vérifier session existante
 (async () => {
+    if (location.search.includes('err=profil')) { showMsg('Profil introuvable pour ce compte : contactez l\'administrateur (le compte existe mais son profil / son rôle n\'est pas lisible).', 'error'); return; }
     const { data: { session } } = await db.auth.getSession();
     if (session) await redirectUser(session.user);
 })();
@@ -210,9 +211,13 @@ async function login() {
 
 async function redirectUser(user) {
     const { data: profile } = await db
-        .from('profiles').select('role, magasin_id').eq('id', user.id).single();
-
-    const role = profile?.role || 'consultation';
+        .from('profiles').select('role, magasin_id').eq('id', user.id).maybeSingle();
+    if (!profile) {   // profil introuvable ou illisible : on déconnecte et on explique (sinon boucle entre les pages)
+        await db.auth.signOut();
+        showMsg('Profil introuvable pour ce compte : contactez l\'administrateur (le compte existe mais son profil / son rôle n\'est pas lisible).', 'error');
+        setLoading(false); return;
+    }
+    const role = profile.role || 'consultation';
     if (role === 'expert_zone') { window.location.href = 'consolide.html'; return; }   // expert de zone : module Campagnes (son rayon, sa zone)
 
     // Module Campagnes : engagements d'achat par magasin

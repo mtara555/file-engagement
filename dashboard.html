@@ -1268,7 +1268,7 @@ async function loadUsers() {
     (mags||[]).forEach(m => {
         sel.innerHTML += `<option value="${m.id}">${m.code} — ${m.nom}</option>`;
     });
-    // Rayon du compte (sql/24_acces_rayon_magasin.sql) : champ masqué tant que le script n'est pas exécuté
+    // Rayon du compte (sql/migrations/24_acces_rayon_magasin.sql) : champ masqué tant que le script n'est pas exécuté
     rayonOk = !(await db.from('profiles').select('rayon_id').limit(1)).error;
     await probeZone();
     document.getElementById('u-role').onchange = majRoleUser;

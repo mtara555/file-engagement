@@ -1,7 +1,7 @@
 -- =====================================================================
 -- SUPPRESSION des articles du catalogue Budgets créés automatiquement par les transferts de
 -- campagne de test — IRRÉVERSIBLE. SAUVEGARDE avant (export CSV de la table « articles »).
--- Mêmes conditions que sql/94_apercu_articles_catalogue.sql (à lancer AVANT et à lire).
+-- Mêmes conditions que sql/maintenance/94_apercu_articles_catalogue.sql (à lancer AVANT et à lire).
 -- Garde-fous : confirmation 'OUI' + nombre attendu (= nb_a_supprimer affiché par sql/94) ;
 -- si le nombre réel diffère, rien n'est supprimé. Une seule transaction : en cas d'erreur
 -- (article encore référencé ailleurs), rien n'est supprimé.

@@ -142,8 +142,8 @@ group by c.id, m.id, m.code, m.nom, e.id, e.statut, e.engage_le, e.updated_at;
 -- 2) Directeurs sans magasin (ne verraient aucune donnée) :
 --    select u.email from public.profiles p join auth.users u on u.id = p.id
 --    where p.role = 'directeur' and p.magasin_id is null;
--- 3) Contrôle des politiques : sql/90_audit_rls.sql
+-- 3) Contrôle des politiques : sql/audit/90_audit_rls.sql
 --
--- ANNULATION : réexécuter sql/19_rls_cycle_vie.sql, puis dans la fonction est_lecteur_global()
+-- ANNULATION : réexécuter sql/migrations/19_rls_cycle_vie.sql, puis dans la fonction est_lecteur_global()
 --   remettre ('admin','controleur','directeur','acheteur'), et ré-exécuter la vue v_campagne_suivi de sql/10.
 -- =====================================================================

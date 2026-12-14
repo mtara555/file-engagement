@@ -2,6 +2,16 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage sémantique.
 
+## [2.21.0] — 2026-12-13
+### Phase 4 de l'audit : gouvernance SQL
+- **Scripts rangés** (numéros et contenus inchangés) : `sql/migrations/` (10 à 28 + `_modele.sql`), `sql/audit/` (`90_audit_rls.sql`), `sql/maintenance/` (91 à 95, données de test). Les entrées antérieures de ce journal citent les anciens chemins (`sql/NN_…`). Index et ordre d'exécution : `sql/README.md`.
+- **`sql/migrations/27_role_expert_zone_table_roles.sql`** : le rôle `expert_zone` est ajouté dans la table de rôles de l'ancien module (clé étrangère `profiles_role_fkey`), sans quoi l'enregistrement d'un compte « Expert de zone » était refusé. La ligne est copiée depuis le rôle le moins privilégié (« consultation »). Relançable.
+- **`sql/migrations/28_registre_migrations.sql`** : table `schema_migrations` et fonction `etat_migrations()` : indique pour chaque migration « appliquée », « présumée », « MANQUANTE : à exécuter » ou « à appliquer », en comparant la base réelle aux migrations 10 à 28 ; enregistre ce qui est déjà appliqué. Les nouvelles migrations finissent par `select public.enregistrer_migration('NN', '…');`.
+- **Audit réécrit** (`sql/audit/90_audit_rls.sql`) : un seul résultat, première ligne `SYNTHÈSE` (OK / ALERTE), puis **14 contrôles** (lecture seule) : RLS de chaque table de campagne, 17 politiques attendues, politiques inattendues ou ouvertes aux non-connectés, journal non modifiable par les clients, triggers de verrouillage et de journal, fonctions `SECURITY DEFINER` à `search_path` fixé, fonctions clés, vues `security_invoker`, droits Storage des images, comptes incomplets, magasins sans zone, migrations manquantes, liste des administrateurs. Chaque contrôle a été vérifié en provoquant l'écart correspondant sur une base de test.
+- **Contrôle automatique** : `npm run check:sql` (`scripts/check-migrations.js`), exécuté avant les tests (`pretest`) et par le workflow *Tests* : numérotation sans trou ni doublon, en-tête « Prérequis », aucune remise à zéro de données dans une migration, chaque migration citée dans ce journal, aucun script SQL à la racine de `sql/`.
+- **Règles** : `docs/GOUVERNANCE_SQL.md` (plus de modification de la base depuis le tableau de bord Supabase ; une modification = une migration numérotée + une entrée de journal ; audit après chaque migration et chaque mois ; procédure d'urgence ; retour arrière).
+- Les en-têtes de `18_cycle_vie.sql` et `19_rls_cycle_vie.sql` reçoivent une ligne « Prérequis » (commentaire seulement, aucun changement fonctionnel). Les messages de l'application citent les nouveaux chemins. Cache `file-engagement-v26`.
+
 ## [2.20.0] — 2026-12-09
 ### Rôles et périmètres (décisions de la cellule des engagements)
 | Rôle métier | Compte | Périmètre |

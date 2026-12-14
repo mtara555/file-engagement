@@ -1,5 +1,6 @@
 -- =====================================================================
 -- PHASE 2 (audit du 06/12/2026) — Politiques RLS du module Campagnes
+-- Prérequis : sql/migrations/18.
 -- À exécuter APRÈS 18_cycle_vie.sql. Relançable. SAUVEGARDER avant.
 --
 -- Ce que fait ce script :
@@ -98,12 +99,12 @@ revoke insert, update, delete, truncate on public.campagne_journal from authenti
 --    Toute autre ligne = politique héritée à examiner (les politiques permissives s'additionnent).
 -- 2) Storage images : select policyname, cmd from pg_policies where schemaname='storage' and tablename='objects';
 --    une politique SELECT pour le bucket « articles » doit exister (cf. CHANGELOG 2.2.0).
--- 3) Puis lancer sql/90_audit_rls.sql.
+-- 3) Puis lancer sql/audit/90_audit_rls.sql.
 --
 -- DIRECTEUR : pour l'autoriser à valider / rejeter, remplacer dans sql/18
 -- (fonction est_validateur) ('admin','acheteur') par ('admin','acheteur','directeur')
 -- et relancer uniquement cette fonction. Aucune politique à modifier.
 --
--- ANNULATION : réexécuter le §5 « RLS » de sql/10_campagnes.sql (version d'origine
+-- ANNULATION : réexécuter le §5 « RLS » de sql/migrations/10_campagnes.sql (version d'origine
 -- de eng_upd) et :  grant insert, update, delete on public.campagne_journal to authenticated;  (non recommandé)
 -- =====================================================================

@@ -50,5 +50,5 @@ begin
   end if;
 end $$;
 
--- CONTRÔLE après exécution : relancer sql/91_apercu_donnees_test.sql
+-- CONTRÔLE après exécution : relancer sql/maintenance/91_apercu_donnees_test.sql
 -- (engagements, lignes, journal, liens à 0 ; campagnes et articles à 0 seulement au niveau 2).

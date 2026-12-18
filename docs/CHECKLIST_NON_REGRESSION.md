@@ -1,77 +1,98 @@
-# Checklist de non-régression — File Engagement (T2.6)
+# Checklist de non-régression
 
-À exécuter **avant tout merge vers `main`**. Environnement de recette, un compte par rôle (admin, magasin, contrôleur/directeur). Console du navigateur ouverte (F12) : aucune erreur rouge attendue.
+À parcourir **après chaque livraison** (déploiement du frontend, puis migrations SQL). La colonne *Couverture* indique le test automatique qui vérifie déjà le point à chaque Pull Request ; « manuel » signifie que seule la recette humaine le contrôle (fiche **`docs/RECETTE_PHASE5.xlsx`**).
 
-Version testée : ______  Testeur : ______  Date : ______
+Un test automatique vérifie l'écran avec des données simulées : il ne remplace ni l'audit de la base (`sql/audit/90_audit_rls.sql`) ni la recette sur de vrais comptes et de vrais appareils.
 
-| # | Parcours | Résultat attendu | OK / KO | Remarque |
+Résultat : ✅ conforme · ❌ anomalie (noter le n° dans le commentaire) · — non applicable
+
+## A. Déploiement et PWA
+
+| N° | Contrôle | Résultat attendu | Couverture | ✅ / ❌ |
 |---|---|---|---|---|
-| 1 | Connexion + redirection par rôle | admin → accès complet ; magasin → « Mes engagements » ; global → Consolidé | | |
-| 2 | Saisie magasin → brouillon → **soumission** → verrouillage | après soumission (et après validation), champs et boutons de saisie désactivés | | |
-| 3 | Réouverture | seul l'admin voit « Rouvrir » ; **motif obligatoire (≥ 5 car.)** ; ligne `reouverture` avec le motif dans `campagne_journal` (colonne `motif`) | | |
-| 4 | Import Excel : modèle standard | quantités appliquées, erreurs de lignes listées, rien d'enregistré avant « Enregistrer » | | |
-| 5 | Import Excel : format RDC 2027 (fichier de référence) | colonne COLIS du magasin détectée / choisie, totaux identiques à la référence | | |
-| 6 | Export Excel (engagement et consolidé) | fichiers ouverts sans erreur, montants cohérents | | |
-| 7 | Consolidé : filtres région / rayon | totaux, graphiques et export suivent les filtres | | |
-| 8 | Images : envoi unitaire + en lot, affichage | image visible dans engagement ; erreur claire si refus | | |
-| 9 | Campagne fermée / hors période | non-admin : saisie bloquée (interface **et** serveur) ; admin : modification possible | | |
-| 10 | Première connexion | changement de mot de passe forcé (8 car. min.) | | |
-| 11 | Montants en DH, dates Maroc (fuseau Africa/Casablanca) | formats fr-FR, dates correctes autour de minuit | | |
-| 12 | Déploiement statique GitHub Pages | toutes les pages chargent, `js/*.js` et icônes en 200, pas d'erreur de service worker | | |
+| DEP-01 | Page d'accueil après déploiement (Ctrl+Shift+R) | Connexion possible, version affichée, aucun clignotement | auth.spec.js | |
+| DEP-02 | Manifeste et icônes | Installable ; icônes 192 et 512 réelles ; orientation libre ; raccourcis vers des pages existantes | pwa.spec.js | |
+| DEP-03 | Service worker : fichiers pré-cachés | Tous les fichiers listés existent ; chaque page et script local est pré-caché ; version de cache incrémentée | pwa.spec.js | |
+| DEP-04 | Installation sur tablette / smartphone | Icône sur l'écran d'accueil, plein écran, portrait et paysage | manuel (RECETTE_PHASE5 › Tablette_mobile T1, T2) | |
+| DEP-05 | Hors ligne | Page déjà visitée ouverte depuis le cache ; message clair si l'enregistrement est impossible | manuel (T11) | |
+| DEP-06 | Profil introuvable ou illisible | Message clair, déconnexion, aucune boucle de redirections | auth.spec.js | |
 
-## Contrôles propres à la Phase 2
-| # | Contrôle | Résultat attendu | OK / KO |
-|---|---|---|---|
-| 13 | Modifier une quantité sans enregistrer | pastille « ● n modification(s) non enregistrée(s) » + bouton Enregistrer en surbrillance | |
-| 14 | Fermer l'onglet / changer de campagne avec des modifications | avertissement du navigateur / confirmation | |
-| 15 | Couper le réseau puis enregistrer | message « Connexion impossible… », saisie conservée à l'écran | |
-| 16 | Double clic sur Enregistrer / Valider | une seule exécution, bouton « ⏳ … » pendant l'action | |
+## B. Accès et rôles (matrice décidée par la cellule des engagements)
 
-## Contrôles propres à la Phase 3 (cycle de vie)
-| # | Contrôle | Résultat attendu | OK / KO |
-|---|---|---|---|
-| 17 | Magasin : « Soumettre pour validation » | badge « Soumis », saisie verrouillée, bandeau « en attente de validation » | |
-| 18 | Acheteur : ouvrir l'engagement soumis (Consolidé → Voir) | quantités en lecture seule ; boutons Valider / Rejeter visibles | |
-| 19 | Acheteur : Rejeter avec motif trop court (< 5 car.) | refus ; avec motif valable : statut « Rejeté » | |
-| 20 | Magasin : engagement rejeté | motif visible, saisie possible, resoumission possible | |
-| 21 | Acheteur : Valider (rayon choisi) | statut « Validé », transfert Budget (message du nombre d'engagements) — après `sql/20` | |
-| 22 | Directeur / contrôleur | redirigés vers le Consolidé, aucun bouton d'action | |
-| 23 | Magasin : tentative de validation directe via l'API | refusée par le serveur (après `sql/20`) | |
-| 24 | Pages Budgets (ancien) | bandeau « Module legacy » affiché, fonctionnement inchangé | |
-| 25 | Admin : Campagnes → Modifier | champ « Rayon de la campagne » obligatoire ; enregistrement refusé sans rayon | |
-| 26 | Acheteur : valider un engagement d'une campagne avec rayon | aucune fenêtre de choix de rayon ; l'engagement Budget créé porte le rayon de la campagne (après `sql/21`) | |
-| 27 | Campagne ancienne sans rayon | liste : badge « à définir » ; à la validation, le choix du rayon est demandé | |
-| 28 | Admin : importer une maquette Excel | l'univers est obligatoire (ex. Univers bureau) ; les articles importés portent cet univers | |
-| 29 | Admin : réimporter un article déjà présent dans un autre univers | message de confirmation avant déplacement | |
-| 30 | Magasin : écran de saisie | articles regroupés par univers, avancement par univers, filtre par univers ; une seule soumission pour toute la campagne | |
-| 32 | Admin : importer `docs/MODELE_IMPORTATION_ENGAGEMENT.xlsx` rempli | articles créés avec REF, GENCODE, DEP, fournisseur, PCB, PA HT, UB et l'univers saisi ; lignes TOTAL ignorées | |
-| 33 | Import du modèle avec PV / %MGE / PV PROMO / N %MGE (après `sql/23`) | valeurs visibles dans la liste admin ; marges en % (0,35 devient 35 %) | |
-| 34 | Fiche article (ajout / modification) | 4 champs PV, %MGE, PV PROMO, N %MGE enregistrés | |
-| 35 | Écran magasin, consolidé, exports Excel, rapport PDF | PV et marges présents partout ; smartphone : ligne compacte sans décalage de la saisie | |
-| 36 | Compte magasin AVEC rayon | ne voit que la campagne de son rayon ; saisie et soumission normales | |
-| 37 | Compte magasin SANS rayon | message « aucun rayon », aucune campagne | |
-| 38 | Directeur | voit les campagnes de tous les rayons, données de son magasin seul ; aucun bouton de saisie, d'enregistrement ni de soumission | |
-| 39 | Manager d'un autre rayon / d'un autre magasin | ne voit pas l'engagement ; impossible d'en créer un sur une autre campagne (testé côté base) | |
-| 40 | Import d'une maquette | refusé au-delà de 500 articles dans un univers ou de 12 univers dans la campagne | |
-| 41 | Écran de saisie d'une grosse campagne | onglets par univers, 500 articles affichés en entier | |
-| 42 | Acheteur / admin : Consolidé › « Budgets par magasin » | saisie, « même budget pour tous », import / export Excel, enregistrement ; montant vidé = budget supprimé | |
-| 43 | Magasin : écran de saisie | barre budget / engagé / reste ; en dépassement : rouge + alerte, **la soumission reste possible** | |
-| 44 | Consolidé, tableau de bord, exports Excel et PDF | colonnes Budget / Reste, KPI « Budget total » et « Dépassements », lignes en dépassement en rouge | |
-| 45 | Manager / directeur | ne voit que le budget de son magasin (manager : campagne de son rayon) ; ne peut pas le modifier | |
-| 46 | Acheteur de rayon | voit et administre les campagnes de son rayon (rayon imposé, non modifiable), tous les magasins ; ne supprime ni campagne ni engagement | |
-| 47 | Expert de zone | voit uniquement les magasins de sa zone ; valide / rejette / rouvre / fixe les budgets dans sa zone ; rien hors zone | |
-| 48 | Directeur magasin | consulte toutes les campagnes, données de son magasin seul, aucune action | |
-| 49 | Manager de rayon | saisit et soumet pour son rayon et son magasin ; ne peut pas valider lui-même | |
-| 50 | Comptes sans rayon / expert sans zone / magasin sans zone | aucune donnée visible (message explicite) | |
-| 51 | Audit `sql/audit/90_audit_rls.sql` (après chaque migration, puis chaque mois) | ligne RÉSUMÉ = OK, 0 alerte | |
-| 52 | `select * from public.etat_migrations();` | aucune ligne « MANQUANTE » ni « à appliquer » | |
-| 53 | Pull Request contenant une migration | workflow Tests vert (`check:sql` + tests de bout en bout) | |
-| 51 | Gouvernance SQL : `sql/audit/90_audit_rls.sql` | première ligne `SYNTHÈSE | OK` (0 alerte) ; toute alerte est corrigée par une migration, pas dans le tableau de bord | |
-| 52 | Registre : `select * from public.etat_migrations();` | aucune ligne « MANQUANTE : à exécuter » | |
-| 53 | Pull Request avec une migration | `npm run check:sql` vert (numérotation, en-tête, CHANGELOG, aucune remise à zéro) | |
-| 31 | Consolidé | filtre et colonne Univers, graphique « Valeur par univers », colonne UNIVERS dans l'export Excel | |
+| N° | Contrôle | Résultat attendu | Couverture | ✅ / ❌ |
+|---|---|---|---|---|
+| ACC-01 | Accès aux pages par rôle | Chaque rôle n'atteint que ses pages ; une page interdite renvoie vers la page autorisée | roles.spec.js (accès aux pages — 6 rôles) | |
+| ACC-02 | Menu par rôle | admin : tout ; acheteur / expert : Validation, Campagnes, Consolidé, Tableau de bord ; contrôleur : Consolidé, Tableau de bord ; directeur : Engagements du magasin, Consolidé, Tableau de bord ; manager : Mes engagements | roles.spec.js (menu — 6 rôles) | |
+| ACC-03 | Droits sur un engagement soumis | admin, acheteur, expert : valider, rejeter, rouvrir, modifier ; directeur et manager : consultation seule | roles.spec.js (droits sur un engagement soumis) | |
+| ACC-04 | Périmètre des magasins | acheteur : tous ; expert de zone : magasins de sa zone ; manager et directeur : le leur, sans choix | roles.spec.js (périmètre des magasins) | |
+| ACC-05 | Compte sans rayon / sans magasin | Aucune campagne et message explicite (sécurité par défaut) | engagement.spec.js (manager de rayon : sans rayon…) | |
+| ACC-06 | Isolation côté base (RLS) | Un rôle ne lit ni n'écrit hors de son périmètre, même par appel direct de l'API | base : sql/audit/90 + 60 contrôles de droits (voir GOUVERNANCE_SQL) | |
 
-## Sécurité (à vérifier à chaque livraison SQL)
-- `sql/audit/90_audit_rls.sql` : RLS active sur toutes les tables `campagne_*`, triggers `trg_engagement_verrou` / `trg_ligne_verrou` présents et actifs.
-- Test négatif : un compte magasin ne peut ni rouvrir, ni modifier un engagement validé, ni écrire dans une campagne fermée (essayer aussi directement via l'API).
-- Aucune clé `service_role` dans le dépôt.
+## C. Cycle de vie des engagements
+
+| N° | Contrôle | Résultat attendu | Couverture | ✅ / ❌ |
+|---|---|---|---|---|
+| CYC-01 | Saisie et sauvegarde automatique | Pastille « non enregistré » puis enregistrement ; aucune perte | engagement.spec.js (saisie magasin…) | |
+| CYC-02 | Soumission par le magasin | Statut « soumis », saisie verrouillée, le magasin ne peut pas valider lui-même | engagement.spec.js (soumission…) | |
+| CYC-03 | Validation par l'acheteur / l'expert / l'admin | Statut « validé », transfert au Budget annoncé, aucun choix de rayon | engagement.spec.js (… le valide) | |
+| CYC-04 | Rejet avec motif | Motif de 5 caractères minimum ; affiché au magasin ; resoumission possible | engagement.spec.js (rejet…) | |
+| CYC-05 | Réouverture | Réservée aux administrateurs du périmètre ; motif obligatoire ; tracée dans le journal | engagement.spec.js / roles.spec.js | |
+| CYC-06 | Verrous serveur | Aucune modification d'un engagement soumis ou validé par un compte magasin, même hors écran | base : tests de droits + audit (triggers actifs) | |
+
+## D. Campagnes, maquettes, univers, prix
+
+| N° | Contrôle | Résultat attendu | Couverture | ✅ / ❌ |
+|---|---|---|---|---|
+| CMP-01 | Création de campagne | Admin : rayon libre ; acheteur / expert : rayon imposé ; suppression : admin seul | engagement.spec.js (acheteur de rayon… / administrateur…) | |
+| CMP-02 | Import du modèle MODELE_IMPORTATION_ENGAGEMENT.xlsx | REF, GENCODE, DEP, fournisseur, PCB, PA HT, PV, %MGE, PV PROMO, N %MGE lus ; lignes TOTAL ignorées | fournisseurs.spec.js (import du modèle…) | |
+| CMP-03 | Univers obligatoire à l'import | Refus sans univers ; confirmation si un article change d'univers | fournisseurs.spec.js (import d'une maquette…) | |
+| CMP-04 | Limites 12 univers / 500 articles par univers | Refus avec message à l'import et à l'ajout d'un article | fournisseurs.spec.js (limites métier…) | |
+| CMP-05 | PV et marges | Affichés (écran, consolidé, exports, PDF) ; marge 0,35 enregistrée comme 35 % | engagement.spec.js / fournisseurs.spec.js | |
+| CMP-06 | Saisie par univers | Onglets, avancement n/total, 500 articles affichés en entier, un univers à la fois | engagement.spec.js (grosse campagne…) | |
+
+## E. Budgets par campagne et par magasin
+
+| N° | Contrôle | Résultat attendu | Couverture | ✅ / ❌ |
+|---|---|---|---|---|
+| BUD-01 | Saisie des budgets | Admin, acheteur, expert (sa zone) : saisie, « même budget pour tous », import / export Excel, suppression par champ vidé | consolide.spec.js (budgets par magasin…) | |
+| BUD-02 | Alerte de dépassement | Barre rouge et alerte à la soumission ; la soumission reste possible | engagement.spec.js / tablette.spec.js / mobile.spec.js | |
+| BUD-03 | Budget non défini | Information discrète, aucune alerte | engagement.spec.js (budget non défini…) | |
+| BUD-04 | Visibilité | Directeur et manager : budget de leur magasin, lecture seule ; onglet de saisie absent pour contrôleur et directeur | roles.spec.js (budgets : l'onglet de saisie…) | |
+
+## F. Consolidé, tableau de bord, exports
+
+| N° | Contrôle | Résultat attendu | Couverture | ✅ / ❌ |
+|---|---|---|---|---|
+| CON-01 | Consolidé | Suivi, filtres (région, statut, univers), KPI, colonnes Budget et Reste, lignes en dépassement en rouge | consolide.spec.js | |
+| CON-02 | Tableau de bord | KPI, graphiques, budget total et dépassements | dashboard.spec.js | |
+| CON-03 | Export Excel du consolidé et du magasin | Colonnes UNIVERS, PV, marges, Budget, Reste ; ligne de budget en en-tête | consolide.spec.js / engagement.spec.js | |
+| CON-04 | Rapport PDF | Téléchargé ; colonnes PV, marges, Budget et Reste lisibles (rendu à contrôler à l'œil) | consolide.spec.js (téléchargement) + manuel (RECETTE_PHASE5 G2) | |
+
+## G. Tablette et smartphone
+
+| N° | Contrôle | Résultat attendu | Couverture | ✅ / ❌ |
+|---|---|---|---|---|
+| MOB-01 | Aucun débordement horizontal | Écrans de saisie, consolidé, budgets, administration, tableau de bord, connexion | mobile.spec.js / tablette.spec.js (portrait et paysage) | |
+| MOB-02 | Zones tactiles | Boutons, onglets, menus et champs d'au moins 36 à 40 px sur écran tactile | tablette.spec.js | |
+| MOB-03 | Fenêtres (fiche article, campagne, import) | Entièrement dans l'écran, défilement interne | tablette.spec.js / mobile.spec.js | |
+| MOB-04 | Connexion en paysage sur smartphone | La page défile au doigt ; le bouton « Se connecter » reste atteignable | mobile.spec.js (en paysage) | |
+
+## H. Base de données et gouvernance
+
+| N° | Contrôle | Résultat attendu | Couverture | ✅ / ❌ |
+|---|---|---|---|---|
+| BDD-01 | Audit sql/audit/90_audit_rls.sql | RÉSUMÉ = OK, 0 alerte (à lancer après chaque migration et chaque mois) | manuel (RECETTE_PHASE5 S1) | |
+| BDD-02 | Registre select * from public.etat_migrations() | Aucune migration « MANQUANTE » ni « à appliquer » | manuel (S2) | |
+| BDD-03 | Pull Request contenant une migration | Workflow Tests vert : contrôle de gouvernance SQL puis tests de bout en bout | npm run check:sql + npm test | |
+| BDD-04 | Sauvegarde avant migration | Export CSV des tables touchées réalisé | manuel (S3) | |
+
+## I. Ancien module Budgets (legacy)
+
+| N° | Contrôle | Résultat attendu | Couverture | ✅ / ❌ |
+|---|---|---|---|---|
+| LEG-01 | Bandeau « Module legacy » | Affiché sur les trois écrans Budgets ; fonctionnement inchangé | auth.spec.js / dashboard.spec.js | |
+| LEG-02 | Bouton « Détail » du tableau de bord Budgets | Ouvre l'en-tête et les lignes d'articles de l'engagement | budget-detail.spec.js | |
+| LEG-03 | Utilisateurs : rôle, rayon, zone, magasin | Rôles proposés dont Expert de zone ; rayon et zone enregistrés ; avertissement pour un compte magasin sans rayon | fournisseurs.spec.js (utilisateurs : rayon du compte…) | |
+
+---
+43 points de contrôle. Dernière réécriture complète : version 2.22.0 (Phase 5 de l'audit).

@@ -11,9 +11,10 @@
 ```bash
 npm install
 npx playwright install chromium    # une seule fois
-npm test                           # lance 23 tests (bureau + smartphone)
+npm test                           # lance 90 tests : ordinateur, smartphone, tablette (portrait et paysage) ; contrôle d'abord la gouvernance SQL (pretest)
 ```
 Les tests ouvrent un vrai navigateur sur le site local avec une **base Supabase simulée** (`tests/e2e/fixtures.js`) : aucun accès à la production. Ils couvrent : redirections par rôle, saisie et sauvegarde automatique, verrouillage (validé / campagne fermée), validation + transfert Budget, réouverture avec motif, recherche, consolidé, rapport PDF, dashboard, affichage smartphone.
+- `roles.spec.js` : matrice des rôles (accès, menus, droits, périmètre) ; `tablette.spec.js` et `mobile.spec.js` : écrans tactiles ; `pwa.spec.js` : manifeste, service worker, fichiers référencés.
 - Un nouveau comportement = un test dans `tests/e2e/`. Les données de test se surchargent avec `setup(page, { role, data })`.
 - Sur GitHub, les tests s'exécutent automatiquement à chaque Pull Request (`.github/workflows/tests.yml`).
 - La checklist manuelle `CHECKLIST_NON_REGRESSION.md` reste nécessaire avant production (vraie base, import Excel RDC 2027, images).

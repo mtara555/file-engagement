@@ -2,6 +2,19 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage sémantique.
 
+## [2.22.0] — 2026-12-14
+### Phase 5 de l'audit : tests, recette par rôle, tablette et mobile (PWA)
+- **Recette par rôle automatisée** (`tests/e2e/roles.spec.js`, 19 tests) : pour les 6 rôles (admin, acheteur de rayon, expert de zone, contrôleur, directeur magasin, manager de rayon) : page d'arrivée selon la page demandée, menu visible, droits sur un engagement soumis (administrer ou consulter), périmètre des magasins, accès à la saisie des budgets.
+- **Tablette** : deux nouveaux projets de test (portrait 712 px et paysage) sur les écrans de saisie, consolidé, budgets, administration des campagnes, tableau de bord et connexion : aucun débordement, fenêtres dans l'écran, zones tactiles. **Smartphone** : 4 tests supplémentaires (onglets d'univers défilants, budget, consolidé, administration, connexion en paysage). **PWA** (`pwa.spec.js`, 4 tests) : manifeste, icônes réelles, service worker, fichiers locaux référencés et pré-cachés.
+- **Corrections issues de ces tests** :
+  - zones tactiles trop petites (24 à 33 px) : minimum de 40 px (36 px dans les tableaux) sur les écrans tactiles uniquement ;
+  - page de connexion inutilisable sur smartphone en paysage (impossible de faire défiler jusqu'au bouton) ;
+  - manifeste : orientation libre (elle était verrouillée en portrait) ; raccourcis de l'application vers « Mes engagements » et « Consolidé » ;
+  - service worker : `notifications.js` (pages de l'ancien module) n'était pas pré-caché ; cache `file-engagement-v27`.
+- **Documentation** : `docs/CHECKLIST_NON_REGRESSION.md` entièrement réécrite (43 points classés par thème, avec le test automatique qui couvre chacun) ; fiche de recette **`docs/RECETTE_PHASE5.xlsx`** (comptes de test, 43 scénarios par rôle, 13 contrôles tablette et smartphone, 9 contrôles base et exports, synthèse avec verdict calculé) et `docs/RECETTE_PHASE5.md`.
+- **Déjà présents dans la 2.21.0, sans entrée de journal** : garde-fou contre la boucle de redirections quand le profil d'un compte est introuvable ou illisible (message clair puis déconnexion, au lieu du clignotement) ; bouton « Détail » du tableau de bord de l'ancien module (en-tête de l'engagement et lignes d'articles).
+- Tests : **90** tests automatisés (ordinateur 76, smartphone 6, tablette 4 + 4).
+
 ## [2.21.0] — 2026-12-13
 ### Phase 4 de l'audit : gouvernance SQL
 - **Scripts rangés** (numéros et contenus inchangés) : `sql/migrations/` (10 à 28 + `_modele.sql`), `sql/audit/` (`90_audit_rls.sql`), `sql/maintenance/` (91 à 95, données de test). Les entrées antérieures de ce journal citent les anciens chemins (`sql/NN_…`). Index et ordre d'exécution : `sql/README.md`.

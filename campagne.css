@@ -137,3 +137,10 @@ td.pv-m { display:none; }   /* ligne PV / marges : smartphone uniquement (v2.17.
 .budbar .bar { margin-top:6px; } .budbar.over .bar i { background:#C0392B; }
 tr.row-over td { background:#FDF1F0; }
 .kpi.alert b { color:#B3261E; }
+
+/* Écrans tactiles (tablette, smartphone) : zones de toucher d'au moins 40 px (36 px pour les petits boutons de tableau) — v2.22.0 */
+@media (pointer: coarse) {
+  button, .btn, .utab, select, input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]) { min-height: 40px; }
+  .btn.sm, td button, td .btn { min-height: 36px; padding-top: 6px; padding-bottom: 6px; }
+  .utab { padding-top: 9px; padding-bottom: 9px; }
+}

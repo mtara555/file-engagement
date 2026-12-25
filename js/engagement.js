@@ -240,8 +240,9 @@ async function submitEng() {
   if (!confirm(`${alerte}Soumettre l'engagement pour validation (${nb} articles, ${$('t-colis').textContent} colis) ?\nAprès soumission, la saisie est verrouillée jusqu'à la décision de l'acheteur (validation ou rejet motivé).`)) return;
   await withBusy('b-valid', 'Envoi…', async () => {
     if (!await save(true)) return;
-    const { error } = await db.from('campagne_engagements').update({ statut: 'soumis' }).eq('id', eng.id);
+    const { data, error } = await db.from('campagne_engagements').update({ statut: 'soumis' }).eq('id', eng.id).select('id');
     if (error) return toast(humanError(error, 'soumission'), 'err');
+    if (!data?.length) { toast('Soumission refusée : campagne fermée ou engagement non modifiable. Rechargez la page.', 'err'); return loadEng(); }
     toast('Engagement soumis pour validation', 'ok');
     loadEng();
   });

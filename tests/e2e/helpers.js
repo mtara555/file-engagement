@@ -40,7 +40,10 @@ async function setup(page, { role = 'admin', data = {} } = {}) {
       db[name] = [...(db[name] || []), ...made]; derive(db);
       return accept.includes('vnd.pgrst.object') ? json(201, made[0]) : json(201, made);
     }
-    if (method === 'PATCH') { applyFilters(db[name] || [], url.searchParams).forEach(r => Object.assign(r, body)); derive(db); return route.fulfill({ status: 204 }); }
+    if (method === 'PATCH') {
+      const hit = applyFilters(db[name] || [], url.searchParams); hit.forEach(r => Object.assign(r, body)); derive(db);
+      return (req.headers()['prefer'] || '').includes('return=representation') ? json(200, hit) : route.fulfill({ status: 204 });   // .select() après update : lignes réellement modifiées
+    }
     return route.fulfill({ status: 204 });
   });
   await page.route(/supabase\.co\/(auth|storage)\//, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));

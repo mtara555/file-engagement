@@ -4,7 +4,7 @@ let camps = [], suiviAll = [], lignes = [], arts = [], engs = {}, magReg = {}, r
   if (!ME.isGlobal && !ME.isDirecteur) { location.href = 'engagement.html'; return; }   // directeur : son magasin seulement (vue de suivi filtrée côté base)
   const { data } = await db.from('campagnes').select('*').order('created_at', { ascending: false }); camps = data || [];
   $('s-camp').innerHTML = camps.map(c => `<option value="${c.id}">${esc(c.code)} — ${esc(c.libelle)}</option>`).join('');
-  if (camps.length) load(); else $('kpis').innerHTML = '<div class="banner warn">Aucune campagne.</div>';
+  if (camps.length) load(); else $('kpis').innerHTML = `<div class="banner warn">${msgAucuneCampagne()}</div>`;
 })();
 const tab = t => { document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); ['suivi', 'art', 'graph', 'bud'].forEach(x => $('p-' + x).classList.toggle('hide', x !== t)); if (t === 'graph') charts(); if (t === 'bud') renderBud(); };
 async function load() {

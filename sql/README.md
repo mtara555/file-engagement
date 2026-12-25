@@ -25,8 +25,9 @@ Règles de fonctionnement : **`docs/GOUVERNANCE_SQL.md`**. Un script = une exéc
 | 26 | `26_roles_acheteur_expert_zone.sql` | Rôles acheteur de rayon / expert de zone ; zones | 25 |
 | 27 | `27_role_expert_zone_table_roles.sql` | Rôle `expert_zone` dans la table de rôles de l'ancien module | 26 |
 | 28 | `28_registre_migrations.sql` | Registre des migrations et fonction `etat_migrations()` | 26 |
+| 29 | `29_protection_profils.sql` | Rayon, zone et rôle d'un compte non modifiables par son titulaire ; rôle non choisi à l'inscription | 28 |
 
-Prochaine migration : **29**. Modèle : `sql/migrations/_modele.sql`.
+Prochaine migration : **30**. Modèle : `sql/migrations/_modele.sql`.
 
 ## Audit (`sql/audit/`)
 
@@ -41,6 +42,9 @@ Prochaine migration : **29**. Modèle : `sql/migrations/_modele.sql`.
 | `93_supprimer_transferts_test.sql` | Supprime les engagements Budget issus de transferts de test |
 | `94_apercu_articles_catalogue.sql` | Aperçu des articles du catalogue créés par les transferts |
 | `95_supprimer_articles_catalogue_test.sql` | Supprime ces articles — irréversible, confirmation `'OUI'` |
+| `96_comptes_incomplets.sql` | Comptes sans rayon / zone / magasin (lecture seule) |
+| `97_diagnostic_securite_comptes.sql` | Droits sur les comptes et l'ancien module (lecture seule) |
+| `98_revue_comptes.sql` | Revue des comptes, rôles et périmètres (lecture seule) |
 
 ## Base neuve : ordre d'exécution
 

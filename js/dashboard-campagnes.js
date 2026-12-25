@@ -16,7 +16,7 @@ async function load() {
     const keep = $('s-camp').value; camps = c || []; suivi = s;
     $('s-camp').innerHTML = camps.map(x => `<option value="${x.id}">${esc(x.code)} — ${esc(x.libelle)}</option>`).join('');
     if (keep && camps.some(x => x.id === keep)) $('s-camp').value = keep;
-    $('banner').innerHTML = camps.length ? '' : '<div class="banner warn">Aucune campagne créée.</div>';
+    $('banner').innerHTML = camps.length ? '' : `<div class="banner warn">${msgAucuneCampagne()}</div>`;
     render();
   } catch (e) { $('banner').innerHTML = `<div class="banner err">${esc(humanError(e, 'dashboard campagnes'))} <button class="btn sm" onclick="load()">Réessayer</button></div>`; }
 }

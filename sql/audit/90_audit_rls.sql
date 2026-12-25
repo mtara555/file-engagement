@@ -96,6 +96,25 @@ r as (
   -- 12. information : comptes administrateurs
   select 'Comptes administrateurs', 'INFO', coalesce(string_agg(u.email, ', '), 'aucun')
     from public.profiles p join auth.users u on u.id = p.id where p.role = 'admin'
+  union all
+  -- 13. comptes (sql/29) : un utilisateur ne peut modifier ni son rôle, ni son rayon, ni sa zone ; l'inscription ne choisit pas le rôle
+  select 'Comptes : trigger trg_profiles_protect',
+         case when exists (select 1 from pg_trigger t where t.tgrelid = 'public.profiles'::regclass and t.tgname = 'trg_profiles_protect'
+                             and not t.tgisinternal and t.tgenabled = 'O' and (t.tgtype & 2) = 2 and (t.tgtype & 16) = 16) then 'OK' else 'ALERTE' end,
+         'BEFORE UPDATE actif attendu'
+  union all
+  select 'Comptes : rayon et zone protégés',
+         case when exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'trg_profiles_protect'
+                             and p.prosrc like '%rayon_id%' and p.prosrc like '%zone%') then 'OK' else 'ALERTE' end,
+         'un compte ne doit pas pouvoir changer son rayon ni sa zone'
+  union all
+  select 'Comptes : rôle imposé à l''inscription',
+         case when exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'handle_new_user'
+                             and p.prosrc like '%raw_user_meta_data->>''role''%') then 'ALERTE' else 'OK' end,
+         'handle_new_user ne doit pas reprendre le rôle demandé par le visiteur'
+  union all
+  select 'RLS désactivée : ' || c.relname, 'ALERTE', 'table du schéma public sans RLS'
+    from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') and not c.relrowsecurity
 )
 select controle, statut, detail
   from (select 'RÉSUMÉ' as controle,

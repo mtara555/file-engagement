@@ -10,14 +10,14 @@ let camps = [], mags = [], arts = [], eng = null, vals = {}, saved = {}, parsed 
     if (ME.role === 'expert_zone') mags = mags.filter(m => m.zone && m.zone === ME.zone);   // expert de zone : les magasins de sa zone (la base le garantit aussi)
     $('s-mag').innerHTML = mags.map(m => `<option value="${m.id}">${esc(m.nom)}</option>`).join(''); $('s-mag').classList.remove('hide');
     if (ME.magasin_id) $('s-mag').value = ME.magasin_id;
-  } else if (!ME.magasin_id) { $('banner').innerHTML = '<div class="banner err">Votre compte n\'est lié à aucun magasin. Contactez l\'administrateur.</div>'; return; }
+    if (!mags.length) {   // ex. : aucun magasin rattaché à la zone de l'expert (sinon erreur technique au chargement)
+      $('banner').innerHTML = '<div class="banner err">Aucun magasin dans votre périmètre' + (ME.role === 'expert_zone' ? ' (zone ' + esc(ME.zone) + ')' : '') + ' : vérifiez la zone des magasins. Contactez un administrateur.</div>'; return;
+    }
+  }
   const { data } = await db.from('campagnes').select('*').neq('statut', 'archivee').order('created_at', { ascending: false });
   camps = data || [];
   const { data: ry } = await db.from('rayons').select('id,libelle'); rayNom = Object.fromEntries((ry || []).map(r => [String(r.id), r.libelle]));
-  if (!camps.length) {
-    $('banner').innerHTML = ME.isManager && !ME.rayon_id ? '<div class="banner err">Votre compte n\'est rattaché à <b>aucun rayon</b> : demandez à l\'administrateur de renseigner votre rayon pour voir les campagnes.</div>'
-      : ME.isManager ? '<div class="banner warn">Aucune campagne disponible pour votre rayon pour le moment.</div>' : '<div class="banner warn">Aucune campagne disponible pour le moment.</div>'; return;
-  }
+  if (!camps.length) { $('banner').innerHTML = `<div class="banner warn">${msgAucuneCampagne()}</div>`; return; }
   $('s-camp').innerHTML = camps.map(c => `<option value="${c.id}">${esc(c.code)} — ${esc(c.libelle)}${c.rayon_id != null && rayNom[String(c.rayon_id)] ? ' · rayon ' + esc(rayNom[String(c.rayon_id)]) : ''}${campagneOuverte(c) ? '' : ' (fermée)'}</option>`).join('');
   const open = camps.find(campagneOuverte); if (open) $('s-camp').value = open.id;
   const qs = new URLSearchParams(location.search);   // lien direct depuis le consolidé : ?camp=<id>&mag=<id>

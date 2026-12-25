@@ -151,8 +151,33 @@ async function requireAuth(activePage) {
     ME.isValidateur = VALIDATEUR_ROLES.includes(p.role);
     renderTopbar(activePage);
     if (p.doit_changer_mdp) forcePasswordChange();
+    if (bloquerSiPerimetreIncomplet()) return null;   // A.1 : message clair au lieu d'un écran vide
     return ME;
 }
+
+/* A.1 — informations de périmètre manquantes sur le compte (miroir des règles RLS de sql/26) */
+function perimetreManquant() {
+    const m = [];
+    if ((ME.isManager || ME.isGestionnaire) && ME.rayon_id == null) m.push('rayon');
+    if (ME.role === 'expert_zone' && !ME.zone) m.push('zone');
+    if ((ME.isManager || ME.isDirecteur) && !ME.magasin_id) m.push('magasin');
+    return m;
+}
+function bloquerSiPerimetreIncomplet() {
+    const m = perimetreManquant();
+    const wrap = document.querySelector('.wrap');
+    if (!m.length || !wrap) return false;
+    const libelle = { rayon: 'aucun rayon', zone: 'aucune zone', magasin: 'aucun magasin' };
+    const ancien = ME.role === 'expert_zone' ? null : (ME.isDirecteur || ME.role === 'acheteur') ? 'validation.html' : 'saisie.html';
+    wrap.innerHTML = `<div id="banner"><div class="banner err" role="alert" id="perimetre-incomplet">
+      <b>Aucune donnée à afficher :</b> votre compte n'est rattaché à <b>${m.map(x => libelle[x]).join('</b> ni à <b>')}</b>.
+      Contactez un administrateur pour compléter votre compte, puis reconnectez-vous.</div></div>`
+      + (ancien ? `<p><a href="${ancien}">Accéder au module Budgets (ancien)</a></p>` : '');
+    return true;
+}
+
+/* Liste de campagnes vide alors que le compte est complet */
+const msgAucuneCampagne = () => ME.isManager || ME.isGestionnaire ? 'Aucune campagne disponible pour votre rayon pour le moment.' : 'Aucune campagne disponible pour le moment.';
 
 function renderTopbar(active) {
     const links = [];

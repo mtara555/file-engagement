@@ -23,7 +23,7 @@ Fonctions de rôle (toutes `security definer`, `search_path = public`) : `est_ad
 
 ## Points d'attention relevés
 1. **Storage : pas de politique SELECT** pour `authenticated` alors que le code envoie avec `upsert: true` → échec « new row violates row-level security policy » à l'envoi d'images. Correctif : voir CHANGELOG 2.2.0.
-2. **`profiles`** n'est pas défini dans ces scripts : toute la sécurité repose sur `profiles.role`. Vérifier (requête 2 de `sql/audit/90_audit_rls.sql`) qu'**aucune politique ne permet à un utilisateur de modifier son propre `role` ou `magasin_id`**.
+2. *(Traité par sql/29 et contrôlé par l'audit 90.)* **`profiles`** n'est pas défini dans ces scripts : toute la sécurité repose sur `profiles.role`. Vérifier (requête 2 de `sql/audit/90_audit_rls.sql`) qu'**aucune politique ne permet à un utilisateur de modifier son propre `role` ou `magasin_id`**.
 3. Les politiques `eng_upd` / `lig_wr` autorisent l'écriture au magasin concerné au niveau RLS ; la limitation « campagne ouverte / non validé » est assurée **uniquement par les triggers** → leur présence est critique (requête 3).
 4. `regions` / `rayons` : confirmer qu'une politique de lecture existe pour les utilisateurs connectés.
 5. Les acheteurs / directeurs / contrôleurs voient tous les magasins (lecture seule) — conforme au besoin « Consolidé ».

@@ -211,13 +211,19 @@ async function login() {
 
 async function redirectUser(user) {
     const { data: profile } = await db
-        .from('profiles').select('role, magasin_id').eq('id', user.id).maybeSingle();
+        .from('profiles').select('*').eq('id', user.id).maybeSingle();
     if (!profile) {   // profil introuvable ou illisible : on déconnecte et on explique (sinon boucle entre les pages)
         await db.auth.signOut();
         showMsg('Profil introuvable pour ce compte : contactez l\'administrateur (le compte existe mais son profil / son rôle n\'est pas lisible).', 'error');
         setLoading(false); return;
     }
     const role = profile.role || 'consultation';
+    // Compte incomplet (rayon / zone / magasin) : page Campagnes, qui explique quoi corriger (A.1)
+    const manager = !['admin', 'controleur', 'acheteur', 'expert_zone', 'directeur'].includes(role);
+    const incomplet = ((manager || role === 'acheteur' || role === 'expert_zone') && 'rayon_id' in profile && profile.rayon_id == null)
+        || (role === 'expert_zone' && 'zone' in profile && !profile.zone)
+        || ((manager || role === 'directeur') && !profile.magasin_id);
+    if (incomplet) { window.location.href = 'engagement.html'; return; }
     if (role === 'expert_zone') { window.location.href = 'consolide.html'; return; }   // expert de zone : module Campagnes (son rayon, sa zone)
 
     // Module Campagnes : engagements d'achat par magasin

@@ -2,6 +2,21 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage sémantique.
 
+## [2.24.0] — 2026-12-21
+### Étape 2 — protection des comptes (`sql/migrations/29_protection_profils.sql`)
+- **Faille corrigée** : un utilisateur pouvait modifier son propre rayon ou sa propre zone (le trigger `trg_profiles_protect` ne couvrait que rôle, magasin et statut). Hors administrateur, `id`, rôle, magasin, rayon, zone et statut sont désormais immuables.
+- **Faille corrigée** : le rôle demandé à l'inscription était repris tel quel (`handle_new_user`). Tout nouveau compte est créé `consultation` ; l'administrateur attribue ensuite le rôle. Le formulaire d'ajout d'utilisateur (`dashboard.html`) n'envoie plus le rôle.
+- `sql/audit/90_audit_rls.sql` : 4 contrôles ajoutés (trigger de protection, rayon et zone protégés, rôle non repris à l'inscription, RLS désactivée sur le schéma public).
+- `sql/maintenance/98_revue_comptes.sql` : revue des comptes et de leurs périmètres. Cache `file-engagement-v29`.
+
+## [2.23.0] — 2026-12-21
+### A.1 — Comptes au périmètre incomplet
+- Toutes les pages du module Campagnes affichent un message clair quand le rayon, la zone ou le magasin manque sur le compte (au lieu d'un écran vide ou d'une erreur technique), avec un lien vers l'ancien module.
+- Connexion : un compte incomplet arrive directement sur ce message.
+- Expert de zone sans aucun magasin dans sa zone : message explicite.
+- Contrôles en lecture seule : `sql/maintenance/96_comptes_incomplets.sql`, `sql/maintenance/97_diagnostic_securite_comptes.sql`.
+- Checklist `docs/PARAMETRAGE_COMPTES.md`. Aucune migration. Cache `file-engagement-v28`.
+
 ## [2.22.0] — 2026-12-14
 ### Phase 5 de l'audit : tests, recette par rôle, tablette et mobile (PWA)
 - **Recette par rôle automatisée** (`tests/e2e/roles.spec.js`, 19 tests) : pour les 6 rôles (admin, acheteur de rayon, expert de zone, contrôleur, directeur magasin, manager de rayon) : page d'arrivée selon la page demandée, menu visible, droits sur un engagement soumis (administrer ou consulter), périmètre des magasins, accès à la saisie des budgets.

@@ -1403,7 +1403,7 @@ async function saveUser() {
 
         const { data, error } = await db.auth.signUp({
             email, password,
-            options: { data: { nom, role }, emailRedirectTo: new URL('index.html', window.location.href).href }
+            options: { data: { nom }, emailRedirectTo: new URL('index.html', window.location.href).href }
         });
 
         if (error) { showAlert('Erreur : ' + error.message, 'error'); return; }

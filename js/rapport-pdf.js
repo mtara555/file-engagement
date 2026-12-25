@@ -83,6 +83,9 @@ function exportPdf() {
         y = doc.lastAutoTable.finalY + 3;
         if (r.non.length) { doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(120);
           const t = doc.splitTextToSize('Sans engagement validé : ' + r.non.join(', '), 182); doc.text(t, 14, y + 2); y += 2 + t.length * 3.4; doc.setTextColor(0); doc.setFont('helvetica', 'normal'); }
+        const rou = r.eng.map(m => [m.nom, (engDet[m.magasin_id] || {}).motif_reouverture]).filter(x => x[1]);   // B.3 : motif de réouverture quand il existe
+        if (rou.length) { doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(120);
+          const t = doc.splitTextToSize('Rouverts puis revalides - motif : ' + rou.map(([n, m]) => n + ' (' + String(m).slice(0, 80) + ')').join(' ; '), 182); doc.text(t, 14, y + 2); y += 2 + t.length * 3.4; doc.setTextColor(0); doc.setFont('helvetica', 'normal'); }
         y += 6;
       });
       if (y > 235) { doc.addPage(); y = 18; }

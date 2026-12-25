@@ -2,6 +2,13 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage sémantique.
 
+## [2.26.0] — 2026-12-25
+### Étape 4 — messages et droits alignés (B.2), filtres métier et exports (B.3)
+- **B.2** : plus aucun message ne contredit la base (sql/18, 19, 26). « Seul l'administrateur peut le rouvrir » devient « vous pouvez le rouvrir » pour l'administrateur, l'acheteur et l'expert de zone, et indique à qui s'adresser pour les autres rôles ; campagne fermée, « rouvert par l'administrateur » et texte des budgets corrigés. Le droit de réouverture (`canReopen`), le menu Campagnes et les boutons Valider / Rejeter / Rouvrir étaient déjà alignés.
+- **B.3** : raccourcis en 1 clic au-dessus du suivi (Tous, Soumis uniquement, Rejetés, Validés cette semaine) avec leur effectif ; nouveau statut de filtre « Validé ces 7 derniers jours » ; le dernier filtre est mémorisé par utilisateur pour l'administrateur, l'acheteur et l'expert de zone (navigateur local).
+- **Exports** : l'Excel (feuille « Suivi magasins ») ajoute « Soumis le », « Motif de rejet » et « Motif de réouverture » ; le rapport PDF mentionne le motif des engagements rouverts puis revalidés.
+- Aucune migration SQL. Cache `file-engagement-v31`.
+
 ## [2.25.0] — 2026-12-25
 ### Étape 3 — File « À valider » (B.1) et faux succès corrigés
 - `consolide.html` / `js/consolide.js` : bloc « À valider (N) » en tête de page pour l'administrateur, l'acheteur et l'expert de zone : engagements soumis de **toutes** les campagnes de leur périmètre, du plus ancien au plus récent (magasin, campagne, date de soumission, colis, valeur, alerte budget), avec Voir / Valider / Rejeter (motif obligatoire). Contrôleur et directeur : bloc absent. Le périmètre reste imposé par la base (RLS sql/26).

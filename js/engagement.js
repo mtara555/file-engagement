@@ -61,16 +61,16 @@ async function loadEng() {
   const dt = d => d ? new Date(d).toLocaleDateString('fr-FR') : '';
   $('st-badge').innerHTML = statutBadge(st, st === 'engage' ? ' le ' + dt(eng.engage_le) : st === 'soumis' && eng.soumis_le ? ' le ' + dt(eng.soumis_le) : '');
   const o = campagneOuverte(c), ro = readOnly();
-  const closedNote = !o ? ` La campagne est fermée${c.date_fin ? ' (fin le ' + c.date_fin + ')' : ''} : ${ME.canAdmin ? 'seul l\'administrateur de ce périmètre peut intervenir.' : 'contactez l\'administrateur.'}` : '';
+  const closedNote = !o ? ` La campagne est fermée${c.date_fin ? ' (fin le ' + c.date_fin + ')' : ''} : ${ME.canAdmin ? 'vous pouvez encore intervenir dans votre périmètre.' : 'contactez l\'acheteur de votre rayon ou l\'administrateur.'}` : '';
   let bn;
-  if (st === 'engage') bn = '<div class="banner ok">Engagement validé' + (lienBudget ? ' et transféré au Budget' + (lienBudget > 1 ? ' (' + lienBudget + ' engagements, un par fournisseur)' : '') : ' — pas encore transféré au Budget') + '. Seul l\'administrateur peut le rouvrir.</div>';
+  if (st === 'engage') bn = '<div class="banner ok">Engagement validé' + (lienBudget ? ' et transféré au Budget' + (lienBudget > 1 ? ' (' + lienBudget + ' engagements, un par fournisseur)' : '') : ' — pas encore transféré au Budget') + (ME.canAdmin ? '. Vous pouvez le rouvrir (motif obligatoire).' : '. Pour le modifier, demandez sa réouverture à l\'acheteur de votre rayon ou à l\'administrateur.') + '</div>';
   else if (st === 'soumis') bn = canValidate(eng) ? '<div class="banner warn">Engagement soumis' + (eng.soumis_le ? ' le ' + dt(eng.soumis_le) : '') + ' : <b>à valider ou à rejeter</b> (motif obligatoire en cas de rejet).</div>'
-    : '<div class="banner warn">Engagement soumis' + (eng.soumis_le ? ' le ' + dt(eng.soumis_le) : '') + ' : en attente de validation par l\'acheteur. Saisie verrouillée.</div>';
+    : '<div class="banner warn">Engagement soumis' + (eng.soumis_le ? ' le ' + dt(eng.soumis_le) : '') + ' : en attente de validation par l\'acheteur de rayon ou l\'expert de zone. Saisie verrouillée.</div>';
   else if (st === 'rejete') bn = `<div class="banner err">Engagement <b>rejeté</b> — motif : ${esc(eng.motif_rejet || 'non précisé')}.${ro ? '' : ' Corrigez la saisie puis soumettez-le à nouveau.'}${closedNote}</div>`;
-  else if (!o) bn = `<div class="banner ${ME.canAdmin ? 'warn' : 'err'}">Campagne fermée${c.date_fin ? ' (fin le ' + c.date_fin + ')' : ''} : ${ME.canAdmin ? 'modification réservée à l\'administrateur.' : 'saisie impossible.'}</div>`;
+  else if (!o) bn = `<div class="banner ${ME.canAdmin ? 'warn' : 'err'}">Campagne fermée${c.date_fin ? ' (fin le ' + c.date_fin + ')' : ''} : ${ME.canAdmin ? 'vous pouvez encore intervenir dans votre périmètre.' : 'saisie impossible.'}</div>`;
   else if (ME.isDirecteur) bn = '<div class="banner warn">Consultation (directeur) : ' + (st === 'non_commence' ? 'aucune saisie pour ce rayon dans votre magasin.' : 'saisie en cours, rien à valider de votre côté.') + '</div>';
   else if (ro) bn = '<div class="banner warn">' + (st === 'non_commence' ? 'Aucune saisie pour ce magasin sur cette campagne.' : 'Brouillon en cours de saisie par le magasin : rien à valider pour le moment.') + '</div>';
-  else bn = (eng?.motif_reouverture ? `<div class="banner err">Engagement rouvert par l'administrateur — motif : ${esc(eng.motif_reouverture)}.</div>` : '')
+  else bn = (eng?.motif_reouverture ? `<div class="banner err">Engagement rouvert pour correction — motif : ${esc(eng.motif_reouverture)}.</div>` : '')
     + `<div class="banner warn">Saisissez le nombre de <b>colis</b> par article${c.date_fin ? ' avant le ' + c.date_fin : ''}. N'oubliez pas d'enregistrer puis de <b>soumettre pour validation</b>.</div>`;
   $('banner').innerHTML = bn;
   const L = locked();

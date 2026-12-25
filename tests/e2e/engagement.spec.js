@@ -129,7 +129,7 @@ test('grosse campagne : onglets par univers, un univers à la fois, 500 articles
   await page.click('.utab:has-text("Tous")'); await expect(page.locator('#body')).toContainText('300 premières lignes');
 });
 
-test('réouverture : réservée à l\'admin, motif obligatoire transmis au serveur (T2.5)', async ({ page }) => {
+test('réouverture : motif obligatoire transmis au serveur (T2.5)', async ({ page }) => {
   const { calls } = await setup(page, { role: 'admin' });
   page.on('dialog', d => d.type() === 'prompt' ? d.accept('erreur de saisie magasin') : d.accept());
   await page.goto('/engagement.html'); await page.selectOption('#s-mag', 'm1');

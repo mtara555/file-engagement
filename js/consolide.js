@@ -1,9 +1,10 @@
-let camps = [], suiviAll = [], lignes = [], arts = [], engs = {}, magReg = {}, rayName = {}, regNom = {}, chs = {};
+let camps = [], suiviAll = [], lignes = [], arts = [], engs = {}, engDet = {}, magReg = {}, rayName = {}, regNom = {}, chs = {};
 (async () => {
   if (!await requireAuth('consolide.html')) return;
   if (!ME.isGlobal && !ME.isDirecteur) { location.href = 'engagement.html'; return; }   // directeur : son magasin seulement (vue de suivi filtrée côté base)
   const { data } = await db.from('campagnes').select('*').order('created_at', { ascending: false }); camps = data || [];
   $('s-camp').innerHTML = camps.map(c => `<option value="${c.id}">${esc(c.code)} — ${esc(c.libelle)}</option>`).join('');
+  restoreStatut();
   if (camps.length) { load(); loadQueue(); } else $('kpis').innerHTML = `<div class="banner warn">${msgAucuneCampagne()}</div>`;
 })();
 const tab = t => { document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); ['suivi', 'art', 'graph', 'bud'].forEach(x => $('p-' + x).classList.toggle('hide', x !== t)); if (t === 'graph') charts(); if (t === 'bud') renderBud(); };
@@ -13,7 +14,7 @@ async function load() {
     fetchAll(() => db.from('v_campagne_suivi').select('*').eq('campagne_id', id).order('nom')),
     fetchAll(() => db.from('v_campagne_lignes').select('*').eq('campagne_id', id).order('article_id').order('magasin_id')),
     fetchAll(() => db.from('campagne_articles').select('*').eq('campagne_id', id).eq('actif', true).order('ordre'))]);
-  const { data: e } = await db.from('campagne_engagements').select('id,magasin_id').eq('campagne_id', id); engs = {}; (e || []).forEach(x => engs[x.magasin_id] = x.id);
+  const { data: e } = await db.from('campagne_engagements').select('id,magasin_id,statut,soumis_le,motif_rejet,motif_reouverture').eq('campagne_id', id); engs = {}; engDet = {}; (e || []).forEach(x => { engs[x.magasin_id] = x.id; engDet[x.magasin_id] = x; });
   const [{ data: rg }, { data: mg }, { data: ry }] = await Promise.all([db.from('regions').select('id,nom').order('nom'), db.from('magasins').select('id,region_id'), db.from('rayons').select('id,libelle').order('libelle')]);
   regNom = {}; (rg || []).forEach(r => regNom[r.id] = r.nom);
   magReg = {}; (mg || []).forEach(m => magReg[m.id] = m.region_id); rayName = {}; (ry || []).forEach(r => rayName[r.id] = r.libelle);
@@ -28,6 +29,23 @@ async function load() {
   const ubs = [...new Set(arts.map(a => a.ub).filter(Boolean))].sort();
   $('f-ub').innerHTML = '<option value="">Toutes UB</option>' + ubs.map(u => `<option>${esc(u)}</option>`).join('');
   render();
+}
+/* B.3 — filtre de statut : raccourcis en 1 clic, mémorisé par utilisateur (validateurs) */
+const STAT_KEY = () => 'fe_conso_statut_' + (ME?.id || '');
+const STAT_OK = ['', 'soumis', 'rejete', 'engage', 'engage_7j', 'brouillon', 'non_commence'];
+const okStatut = (s, fs) => !fs || (fs === 'engage_7j' ? s.statut === 'engage' && !!s.engage_le && Date.now() - new Date(s.engage_le).getTime() <= 7 * 864e5 : s.statut === fs);
+function restoreStatut() {
+  if (!ME.isValidateur) return;
+  try { const v = localStorage.getItem(STAT_KEY()); if (v && STAT_OK.includes(v)) $('f-st').value = v; } catch (e) { /* stockage indisponible : sans mémoire */ }
+}
+function onStatut() {
+  if (ME.isValidateur) { try { localStorage.setItem(STAT_KEY(), $('f-st').value); } catch (e) { } }
+  render();
+}
+function setStatut(v) { $('f-st').value = v; onStatut(); }
+function renderChips(suivi) {
+  const fs = $('f-st').value, defs = [['', 'Tous'], ['soumis', 'Soumis uniquement'], ['rejete', 'Rejetés'], ['engage_7j', 'Validés cette semaine']];
+  $('chips').innerHTML = defs.map(([v, l]) => `<button type="button" class="btn sm ${fs === v ? 'green' : 'ghost'}" aria-pressed="${fs === v}" onclick="setStatut('${v}')">${l} <b>(${suivi.filter(s => okStatut(s, v)).length})</b></button>`).join(' ');
 }
 const univOkA = (a, un) => !un || (un === '__none' ? !a.univers : a.univers === un);
 const regOk = id => !$('f-reg').value || String(magReg[id]) === $('f-reg').value;
@@ -45,8 +63,8 @@ function render() {
     <div class="kpi"><b>${nf(ls.reduce((s, l) => s + Number(l.valeur), 0))} DH</b><span>Valeur d'achat</span></div>`
     + (budOn && suivi.some(s => s.budget != null) ? `<div class="kpi"><b>${nf(suivi.reduce((t, s) => t + Number(s.budget || 0), 0))} DH</b><span>Budget total</span></div><div class="kpi ${suivi.some(s => budEtat(s.budget, s.valeur)?.depasse) ? 'alert' : ''}"><b>${suivi.filter(s => budEtat(s.budget, s.valeur)?.depasse).length}</b><span>Dépassements de budget</span></div>` : '');
   if (!$('p-graph').classList.contains('hide')) charts();
-  const fs = $('f-st').value;
-  $('b-suivi').innerHTML = suivi.filter(s => (!fs || s.statut === fs) && matchAll(s.nom + ' ' + s.code, $('f-mag').value)).map(s => {
+  const fs = $('f-st').value; renderChips(suivi);
+  $('b-suivi').innerHTML = suivi.filter(s => okStatut(s, fs) && matchAll(s.nom + ' ' + s.code, $('f-mag').value)).map(s => {
     const pct = s.nb_articles ? Math.round(100 * s.nb_saisis / s.nb_articles) : 0, be = budEtat(s.budget, s.valeur);
     return `<tr class="${be?.depasse ? 'row-over' : ''}"><td><b>${esc(s.nom)}</b> <span class="muted">${esc(s.code)}</span></td><td>${statutBadge(s.statut)}${s.statut !== 'engage' && ferme && c.statut !== 'archivee' ? ' <span class="badge b-retard">en retard</span>' : ''}</td>
       <td class="n">${s.nb_saisis} / ${s.nb_articles}</td><td class="n">${nf(s.total_colis)}</td><td class="n">${nf(s.valeur, 2)}</td>
@@ -137,8 +155,10 @@ function exportConso() {
     const v = mags.map(m => cell[a.id + '|' + m.id] || ''); const t = v.reduce((s, x) => s + (x || 0), 0); if (!t) continue;
     m1.push([a.gencode, a.code_interne, a.designation, a.dep, a.ub, a.univers || '', a.etat, a.colisage, a.pa_ht, a.pv ?? '', a.mge ?? '', a.pv_promo ?? '', a.mge_nette ?? '', ...v, t, t * a.colisage, +(t * a.colisage * (a.pa_ht || 0)).toFixed(2)]);
   }
-  const m2 = [['Magasin', 'Code', 'Statut', 'Articles saisis', 'Articles campagne', 'Colis', 'Valeur DH', 'Budget DH', 'Reste DH', 'Validé le'],
-    ...suivi.map(s => [s.nom, s.code, s.statut, s.nb_saisis, s.nb_articles, s.total_colis, +Number(s.valeur).toFixed(2), s.budget ?? '', s.budget == null ? '' : +(Number(s.budget) - Number(s.valeur)).toFixed(2), s.engage_le ? s.engage_le.slice(0, 10) : ''])];
+  const m2 = [['Magasin', 'Code', 'Statut', 'Articles saisis', 'Articles campagne', 'Colis', 'Valeur DH', 'Budget DH', 'Reste DH', 'Validé le', 'Soumis le', 'Motif de rejet', 'Motif de réouverture'],
+    ...suivi.map(s => { const d = engDet[s.magasin_id] || {};   // motifs : seulement quand ils existent (sql/18)
+      return [s.nom, s.code, s.statut, s.nb_saisis, s.nb_articles, s.total_colis, +Number(s.valeur).toFixed(2), s.budget ?? '', s.budget == null ? '' : +(Number(s.budget) - Number(s.valeur)).toFixed(2), s.engage_le ? s.engage_le.slice(0, 10) : '',
+        d.soumis_le ? d.soumis_le.slice(0, 10) : '', s.statut === 'rejete' ? d.motif_rejet || '' : '', d.motif_reouverture || '']; })];
   const wb = XLSX.utils.book_new();
   [['Consolidé', m1], ['Suivi magasins', m2]].forEach(([n, d]) => { const ws = XLSX.utils.aoa_to_sheet(d); ws['!cols'] = d[0].map((_, i) => ({ wch: i === 2 ? 46 : 14 })); XLSX.utils.book_append_sheet(wb, ws, n); });
   XLSX.writeFile(wb, `CONSOLIDE_${c.code}_${today()}.xlsx`);

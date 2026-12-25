@@ -13,6 +13,9 @@
     <label><input type="checkbox" id="only-eng" onchange="render()"> Engagements validés uniquement</label>
     <span class="grow"></span><button class="btn ghost" id="b-pdf" onclick="exportPdf()" title="Engagements validés : par magasin, par région, total enseigne, graphiques">📄 Rapport PDF</button> <button class="btn" onclick="exportConso()">⬇ Export consolidé Excel</button></div>
   <div class="kpis" id="kpis"></div>
+  <div class="card hide" id="p-valider">
+    <div class="row"><h3 id="valider-titre" style="margin:0">À valider</h3><span class="muted">Engagements soumis, du plus ancien au plus récent — toutes les campagnes de votre périmètre</span></div>
+    <div class="tablewrap" style="max-height:36vh"><table><thead><tr><th>Magasin</th><th>Campagne</th><th>Soumis le</th><th class="n">Colis</th><th class="n">Valeur DH</th><th></th></tr></thead><tbody id="b-valider"></tbody></table></div></div>
   <div class="tabs"><button class="on" data-t="suivi" onclick="tab('suivi')">Suivi par magasin</button>
     <button data-t="art" onclick="tab('art')">Totaux par article</button>
     <button data-t="graph" onclick="tab('graph')">Graphiques</button>

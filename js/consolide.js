@@ -4,7 +4,7 @@ let camps = [], suiviAll = [], lignes = [], arts = [], engs = {}, magReg = {}, r
   if (!ME.isGlobal && !ME.isDirecteur) { location.href = 'engagement.html'; return; }   // directeur : son magasin seulement (vue de suivi filtrée côté base)
   const { data } = await db.from('campagnes').select('*').order('created_at', { ascending: false }); camps = data || [];
   $('s-camp').innerHTML = camps.map(c => `<option value="${c.id}">${esc(c.code)} — ${esc(c.libelle)}</option>`).join('');
-  if (camps.length) load(); else $('kpis').innerHTML = `<div class="banner warn">${msgAucuneCampagne()}</div>`;
+  if (camps.length) { load(); loadQueue(); } else $('kpis').innerHTML = `<div class="banner warn">${msgAucuneCampagne()}</div>`;
 })();
 const tab = t => { document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); ['suivi', 'art', 'graph', 'bud'].forEach(x => $('p-' + x).classList.toggle('hide', x !== t)); if (t === 'graph') charts(); if (t === 'bud') renderBud(); };
 async function load() {
@@ -89,10 +89,41 @@ function actionsMagasin(s, c) {
   return out.join(' ');
 }
 async function reopen(id) {
-  if (await rouvrirEngagement(id)) load();
+  if (await rouvrirEngagement(id)) { load(); loadQueue(); }
 }
-async function approve(id) { if (await validerEngagement(id, camps.find(x => x.id === $('s-camp').value))) load(); }
-async function rejectE(id) { if (await rejeterEngagement(id)) load(); }
+async function approve(id) { if (await validerEngagement(id, camps.find(x => x.id === $('s-camp').value))) { load(); loadQueue(); } }
+async function rejectE(id) { if (await rejeterEngagement(id)) { load(); loadQueue(); } }
+
+/* ---- B.1 — File « À valider » : engagements soumis de TOUTES les campagnes visibles du validateur.
+   Le périmètre (rayon de l'acheteur, rayon × zone de l'expert) est imposé par la base (RLS sql/26), pas par ce code. ---- */
+let queue = [];
+async function loadQueue() {
+  const box = $('p-valider'); if (!box) return;
+  box.classList.toggle('hide', !ME.isValidateur); if (!ME.isValidateur) return;
+  try {
+    const [{ data: e, error }, sv] = await Promise.all([
+      db.from('campagne_engagements').select('id,campagne_id,magasin_id,soumis_le').eq('statut', 'soumis'),
+      fetchAll(() => db.from('v_campagne_suivi').select('*').eq('statut', 'soumis'))]);
+    if (error) throw error;
+    const det = {}; sv.forEach(s => det[s.campagne_id + '|' + s.magasin_id] = s);
+    queue = (e || []).map(x => { const s = det[x.campagne_id + '|' + x.magasin_id] || {};
+      return { id: x.id, campagne_id: x.campagne_id, magasin_id: x.magasin_id, soumis_le: x.soumis_le, nom: s.nom || '—', code: s.code || '', colis: s.total_colis || 0, valeur: s.valeur || 0, budget: s.budget }; })
+      .sort((a, b) => (a.soumis_le || '9').localeCompare(b.soumis_le || '9') || a.nom.localeCompare(b.nom));
+    $('valider-titre').textContent = `À valider (${queue.length})`;
+    $('b-valider').innerHTML = queue.length ? queue.map(q => { const c = camps.find(x => x.id === q.campagne_id), be = budEtat(q.budget, q.valeur);
+      return `<tr><td><b>${esc(q.nom)}</b> <span class="muted">${esc(q.code)}</span></td><td>${esc(c ? c.code : '—')}</td>
+        <td>${q.soumis_le ? new Date(q.soumis_le).toLocaleDateString('fr-FR') : '—'}</td><td class="n">${nf(q.colis)}</td>
+        <td class="n">${nf(q.valeur, 2)}${be?.depasse ? ' <span class="badge b-rejete" title="Dépasse le budget du magasin">⚠ budget</span>' : ''}</td>
+        <td class="nowrap"><a class="btn sm ghost" href="engagement.html?camp=${encodeURIComponent(q.campagne_id)}&mag=${encodeURIComponent(q.magasin_id)}">Voir</a>
+          <button class="btn sm green" onclick="approveQ('${esc(q.id)}')">Valider</button> <button class="btn sm red" onclick="rejectQ('${esc(q.id)}')">Rejeter</button></td></tr>`; }).join('')
+      : '<tr><td colspan="6" class="muted">Aucun engagement en attente de validation ✓</td></tr>';
+  } catch (err) {
+    $('valider-titre').textContent = 'À valider';
+    $('b-valider').innerHTML = `<tr><td colspan="6" class="muted">File « À valider » indisponible : ${esc(humanError(err, 'file à valider'))}</td></tr>`;
+  }
+}
+async function approveQ(id) { const q = queue.find(x => x.id === id); if (await validerEngagement(id, camps.find(c => c.id === q?.campagne_id))) { await loadQueue(); load(); } }
+async function rejectQ(id) { if (await rejeterEngagement(id)) { await loadQueue(); load(); } }
 /* Export consolidé : feuille « Consolidé » au format du modèle (infos article + bloc COLIS par magasin), + suivi + totaux */
 function exportConso() {
   const c = camps.find(x => x.id === $('s-camp').value), ls = lignes.filter(okL), suivi = suiviAll.filter(s => regOk(s.magasin_id)), ray = $('f-ray').value, un = $('f-univ').value;

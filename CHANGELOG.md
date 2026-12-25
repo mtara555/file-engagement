@@ -2,6 +2,12 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage sémantique.
 
+## [2.25.0] — 2026-12-25
+### Étape 3 — File « À valider » (B.1) et faux succès corrigés
+- `consolide.html` / `js/consolide.js` : bloc « À valider (N) » en tête de page pour l'administrateur, l'acheteur et l'expert de zone : engagements soumis de **toutes** les campagnes de leur périmètre, du plus ancien au plus récent (magasin, campagne, date de soumission, colis, valeur, alerte budget), avec Voir / Valider / Rejeter (motif obligatoire). Contrôleur et directeur : bloc absent. Le périmètre reste imposé par la base (RLS sql/26).
+- **Correctif** : « Valider », « Rejeter » et « Soumettre » affichaient un succès même quand aucune ligne n'était modifiée (engagement déjà traité par un autre utilisateur, droits ou campagne fermée). Ils signalent désormais l'échec, rechargent l'état réel et ne déclenchent plus de transfert Budget inutile.
+- Aucune migration SQL. Cache `file-engagement-v30`.
+
 ## [2.24.0] — 2026-12-21
 ### Étape 2 — protection des comptes (`sql/migrations/29_protection_profils.sql`)
 - **Faille corrigée** : un utilisateur pouvait modifier son propre rayon ou sa propre zone (le trigger `trg_profiles_protect` ne couvrait que rôle, magasin et statut). Hors administrateur, `id`, rôle, magasin, rayon, zone et statut sont désormais immuables.

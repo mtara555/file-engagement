@@ -89,12 +89,17 @@ async function rouvrirEngagement(id) {
     toast('Engagement rouvert', 'ok'); return true;
 }
 
+/* Une mise à jour filtrée sur le statut ne touche aucune ligne si l'engagement a déjà été traité par quelqu'un d'autre
+   (ou est hors périmètre) : ce n'est PAS un succès. Les fonctions renvoient alors true pour que l'appelant recharge l'état réel. */
+const MSG_DEJA_TRAITE = 'Cet engagement n\'est plus « soumis » (déjà traité par un autre utilisateur, ou hors de votre périmètre). La liste est actualisée.';
+
 /* Rejet par un validateur : motif obligatoire, enregistré avec l'engagement et dans le journal */
 async function rejeterEngagement(id) {
     if (!ME?.isValidateur) { toast('Réservé aux validateurs', 'err'); return false; }
     const motif = askMotif('Motif du rejet'); if (!motif) return false;
-    const { error } = await db.from('campagne_engagements').update({ statut: 'rejete', motif_rejet: motif }).eq('id', id).eq('statut', 'soumis');
+    const { data, error } = await db.from('campagne_engagements').update({ statut: 'rejete', motif_rejet: motif }).eq('id', id).eq('statut', 'soumis').select('id');
     if (error) { toast(humanError(error, 'rejet'), 'err'); return false; }
+    if (!data?.length) { toast(MSG_DEJA_TRAITE, 'err'); return true; }
     toast('Engagement rejeté : le magasin peut le corriger et le soumettre à nouveau', 'ok'); return true;
 }
 
@@ -104,8 +109,9 @@ async function validerEngagement(id, camp) {
     if (!ME?.isValidateur) { toast('Réservé aux validateurs', 'err'); return false; }
     if (!confirm('Valider cet engagement ?\nIl sera verrouillé puis transmis au module Budgets (soumis pour validation).')) return false;
     const rayon = camp?.rayon_id != null ? camp.rayon_id : await choisirRayon(); if (!rayon) return false;
-    const { error } = await db.from('campagne_engagements').update({ statut: 'engage' }).eq('id', id).eq('statut', 'soumis');
+    const { data, error } = await db.from('campagne_engagements').update({ statut: 'engage' }).eq('id', id).eq('statut', 'soumis').select('id');
     if (error) { toast(humanError(error, 'validation'), 'err'); return false; }
+    if (!data?.length) { toast(MSG_DEJA_TRAITE, 'err'); return true; }   // pas de transfert Budget : l'engagement n'a pas été validé par nous
     toast('Engagement validé', 'ok');
     await transfererVersBudget(id, rayon);
     return true;

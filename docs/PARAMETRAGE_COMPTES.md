@@ -12,7 +12,7 @@
 
 ## Étapes
 1. Créer l'utilisateur (Supabase › Authentication › Users).
-2. Renseigner `profiles.role` (écran Utilisateurs de « Budgets (ancien) »).
+2. Renseigner `profiles.role` (écran Utilisateurs de « Budgets (legacy) », réservé à l'administrateur).
 3. Renseigner magasin / rayon / zone selon le tableau.
 4. Expert de zone : vérifier que les magasins de la zone ont bien leur `zone`.
 5. Se connecter avec le compte : les campagnes attendues sont visibles et aucun message rouge n'apparaît.

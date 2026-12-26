@@ -10,6 +10,8 @@ Application **statique** (HTML + JavaScript, sans build) publiée sur GitHub Pag
 | Tables | `campagnes`, `campagne_articles`, `campagne_engagements`, `campagne_lignes`, `campagne_journal`, `campagne_budget_liens` ; vues `v_campagne_suivi`, `v_campagne_lignes` | `engagements`, `engagement_details`, `validations`, `articles`, `fournisseurs`, `v_budget_magasin` |
 | Partagé | `profiles`, `magasins`, `regions`, `rayons`, authentification | |
 
+**Statut du module Budgets : legacy, en cours de dépréciation** (2.27.0). Il reste actif et inchangé pendant la double exploitation ; un bandeau renvoie vers Engagement / Consolidé, son lien de menu est « Budgets (legacy) » (administrateur et contrôleur) et son usage est compté (`budgets_legacy_acces`, migration 30). Calendrier, données conservées et procédure d'exception : `docs/DEPRECATION_BUDGETS.md`.
+
 **Seul pont entre les deux** : la fonction SQL `transferer_engagement_budget` (scripts 14 puis 17), appelée à la validation d'un engagement de campagne. Elle crée **un engagement Budget par fournisseur** (`campagne_articles.fournisseur_id`, vide = « A MODIFIER APRÈS »), liés par `campagne_budget_liens`. Aucune autre dépendance : le module Campagnes ne lit ni n'écrit les tables Budgets autrement.
 
 ## Fichiers du module Campagnes

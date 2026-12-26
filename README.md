@@ -12,7 +12,7 @@ PWA statique (GitHub Pages) + Supabase. Montants en **DH**.
 | `referentiels.html` | admin | Régions et rayons (créer, modifier, désactiver) |
 | `engagement.html` | magasin / admin | Saisie des colis, brouillon, validation, import/export Excel |
 | `consolide.html` | admin, contrôleur, directeur, acheteur | Suivi, totaux, graphiques, filtres région/rayon, export |
-| `dashboard.html`, `saisie.html`, `validation.html` | ancien module budgets | inchangé |
+| `dashboard.html`, `saisie.html`, `validation.html` | ancien module Budgets — **legacy, en cours de dépréciation** (plan : `docs/DEPRECATION_BUDGETS.md`) | fonctionnement inchangé, bandeau d'avertissement, menu « Budgets (legacy) » |
 
 ## Installation
 1. Renseigner `config.js` (URL Supabase + clé publiable `sb_publishable_…`). Ne jamais mettre `service_role`.

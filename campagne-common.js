@@ -193,7 +193,7 @@ function renderTopbar(active) {
     if (ME.isAdmin) links.push(['images.html', 'Images en lot'], ['referentiels.html', 'Régions & rayons']);
     if (ME.isGlobal || ME.isDirecteur) links.push(['consolide.html', 'Consolidé & exports']);
     if (ME.isGlobal || ME.isDirecteur) links.push(['dashboard-campagnes.html', 'Tableau de bord']);
-    if (['admin', 'controleur'].includes(ME.role)) links.push(['dashboard.html', 'Budgets (ancien)']);
+    if (['admin', 'controleur'].includes(ME.role)) links.push(['dashboard.html', 'Budgets (legacy)']);   // C.1 : libellé « legacy », réservé à l'administrateur et au contrôleur (module en cours de dépréciation)
     const el = document.getElementById('topbar');
     el.className = 'topbar';
     el.innerHTML = `<div class="brand"><div class="m">M</div>Engagements Achats</div>

@@ -60,7 +60,7 @@ Une correction manuelle est tolérée **uniquement** si la production est bloqu�
 | Trigger absent / désactivé | Les verrous métier (statuts, saisie après validation) ne protègent plus | Recréer le trigger par migration |
 | Fonction sans `search_path` | Risque de détournement de fonction | Corriger par migration |
 | Vue sans `security_invoker` | La RLS est contournée par la vue | Corriger par migration |
-| Comptes incomplets / magasins sans zone | Des comptes ne voient rien | Compléter dans *Budgets (ancien) › Utilisateurs / Magasins* |
+| Comptes incomplets / magasins sans zone | Des comptes ne voient rien | Compléter dans *Budgets (legacy) › Utilisateurs / Magasins* |
 | Migrations manquantes | Base en retard sur le code | Exécuter les migrations indiquées, dans l'ordre |
 
 ## 7. Retour arrière

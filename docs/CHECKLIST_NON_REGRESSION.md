@@ -90,7 +90,7 @@ Résultat : ✅ conforme · ❌ anomalie (noter le n° dans le commentaire) · �
 
 | N° | Contrôle | Résultat attendu | Couverture | ✅ / ❌ |
 |---|---|---|---|---|
-| LEG-01 | Bandeau « Module legacy » | Affiché sur les trois écrans Budgets ; fonctionnement inchangé | auth.spec.js / dashboard.spec.js | |
+| LEG-01 | Bandeau « Module Budgets (ancien) » | Affiché sur les trois écrans Budgets, avec liens Engagement / Consolidé ; fonctionnement inchangé ; menu « Budgets (legacy) » réservé à l'administrateur et au contrôleur | legacy.spec.js / auth.spec.js | |
 | LEG-02 | Bouton « Détail » du tableau de bord Budgets | Ouvre l'en-tête et les lignes d'articles de l'engagement | budget-detail.spec.js | |
 | LEG-03 | Utilisateurs : rôle, rayon, zone, magasin | Rôles proposés dont Expert de zone ; rayon et zone enregistrés ; avertissement pour un compte magasin sans rayon | fournisseurs.spec.js (utilisateurs : rayon du compte…) | |
 

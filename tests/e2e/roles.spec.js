@@ -27,10 +27,10 @@ for (const [role, pages] of Object.entries(ACCES)) {
 /* Menu visible selon le rôle */
 const MENU = {
   admin:       { page: 'consolide',  voit: ['Mes engagements', 'Campagnes & articles', 'Images en lot', 'Régions & rayons', 'Consolidé & exports', 'Tableau de bord'], pas: [] },
-  acheteur:    { page: 'consolide',  voit: ['Validation des engagements', 'Campagnes & articles', 'Consolidé & exports', 'Tableau de bord'], pas: ['Images en lot', 'Régions & rayons', 'Budgets (ancien)'] },
-  expert_zone: { page: 'consolide',  voit: ['Validation des engagements', 'Campagnes & articles', 'Consolidé & exports', 'Tableau de bord'], pas: ['Images en lot', 'Régions & rayons', 'Budgets (ancien)'] },
+  acheteur:    { page: 'consolide',  voit: ['Validation des engagements', 'Campagnes & articles', 'Consolidé & exports', 'Tableau de bord'], pas: ['Images en lot', 'Régions & rayons', 'Budgets (legacy)'] },
+  expert_zone: { page: 'consolide',  voit: ['Validation des engagements', 'Campagnes & articles', 'Consolidé & exports', 'Tableau de bord'], pas: ['Images en lot', 'Régions & rayons', 'Budgets (legacy)'] },
   controleur:  { page: 'consolide',  voit: ['Consolidé & exports', 'Tableau de bord'], pas: ['Campagnes & articles', 'Images en lot', 'Mes engagements'] },
-  directeur:   { page: 'consolide',  voit: ['Engagements du magasin', 'Consolidé & exports', 'Tableau de bord'], pas: ['Campagnes & articles', 'Images en lot', 'Budgets (ancien)'] },
+  directeur:   { page: 'consolide',  voit: ['Engagements du magasin', 'Consolidé & exports', 'Tableau de bord'], pas: ['Campagnes & articles', 'Images en lot', 'Budgets (legacy)'] },
   magasin:     { page: 'engagement', voit: ['Mes engagements'], pas: ['Campagnes & articles', 'Consolidé & exports', 'Tableau de bord', 'Images en lot'] }
 };
 for (const [role, m] of Object.entries(MENU)) {

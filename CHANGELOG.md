@@ -2,6 +2,12 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · versionnage sémantique.
 
+## [2.27.0] — 2026-12-26
+### Étape 5 — dépréciation du module Budgets (C.1, C.2) — `sql/migrations/30_journal_acces_legacy.sql`
+- **C.1** : bandeau « Module Budgets (ancien) — Pour les engagements campagne, utilisez Engagement / Consolidé » (liens directs) sur `dashboard.html`, `saisie.html`, `validation.html` ; entrée de menu renommée « Budgets (legacy) » (administrateur et contrôleur uniquement, comme avant). README et ARCHITECTURE : statut « legacy en cours de dépréciation ».
+- **C.2** : `docs/DEPRECATION_BUDGETS.md` (calendrier **proposé**, à valider par le métier ; données conservées ; contacts et exceptions) ; compteur d'accès aux 3 pages legacy (`budgets_legacy_acces`, fonction `journaliser_acces_legacy`, lecture réservée à l'administrateur, au plus une trace par utilisateur, page et 12 h) ; `sql/maintenance/99_usage_budgets_legacy.sql` ; 2 contrôles ajoutés à l'audit 90.
+- Aucun changement de redirection à la connexion, aucune fonction Budgets retirée. Cache `file-engagement-v32`, nouveau fichier `js/legacy.js` pré-caché.
+
 ## [2.26.0] — 2026-12-25
 ### Étape 4 — messages et droits alignés (B.2), filtres métier et exports (B.3)
 - **B.2** : plus aucun message ne contredit la base (sql/18, 19, 26). « Seul l'administrateur peut le rouvrir » devient « vous pouvez le rouvrir » pour l'administrateur, l'acheteur et l'expert de zone, et indique à qui s'adresser pour les autres rôles ; campagne fermée, « rouvert par l'administrateur » et texte des budgets corrigés. Le droit de réouverture (`canReopen`), le menu Campagnes et les boutons Valider / Rejeter / Rouvrir étaient déjà alignés.

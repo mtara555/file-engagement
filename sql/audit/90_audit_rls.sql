@@ -113,6 +113,17 @@ r as (
                              and p.prosrc like '%raw_user_meta_data->>''role''%') then 'ALERTE' else 'OK' end,
          'handle_new_user ne doit pas reprendre le rôle demandé par le visiteur'
   union all
+  -- 14. journal d'accès legacy (sql/30) : écriture uniquement par la fonction, lecture réservée à l'administrateur
+  select 'Legacy : journal sans écriture directe',
+         case when to_regclass('public.budgets_legacy_acces') is null then 'ALERTE'
+              when has_table_privilege('authenticated', 'public.budgets_legacy_acces', 'INSERT') or has_table_privilege('anon', 'public.budgets_legacy_acces', 'SELECT') then 'ALERTE' else 'OK' end,
+         'migration 30 appliquée ; ni insertion directe ni lecture anonyme'
+  union all
+  select 'Legacy : fonction journaliser_acces_legacy',
+         case when exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'journaliser_acces_legacy' and p.prosecdef)
+               and not has_function_privilege('anon', 'public.journaliser_acces_legacy(text)', 'EXECUTE') then 'OK' else 'ALERTE' end,
+         'security definer, non appelable sans connexion'
+  union all
   select 'RLS désactivée : ' || c.relname, 'ALERTE', 'table du schéma public sans RLS'
     from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') and not c.relrowsecurity
 )

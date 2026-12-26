@@ -22,10 +22,10 @@ test('rôle magasin : accès à la saisie uniquement ; rôle global : redirigé 
   await expect(p3.locator('#topbar')).not.toContainText('Campagnes & articles');
 });
 
-test('le menu sépare Campagnes et Budgets (ancien) pour l\'admin', async ({ page }) => {
+test('le menu sépare Campagnes et Budgets (legacy) pour l\'admin', async ({ page }) => {
   await setup(page, { role: 'admin' }); await page.goto('/consolide.html');
   await expect(page.locator('#topbar a', { hasText: 'Tableau de bord' })).toHaveAttribute('href', 'dashboard-campagnes.html');
-  await expect(page.locator('#topbar a', { hasText: 'Budgets (ancien)' })).toHaveAttribute('href', 'dashboard.html');
+  await expect(page.locator('#topbar a', { hasText: 'Budgets (legacy)' })).toHaveAttribute('href', 'dashboard.html');
 });
 
 test('profil introuvable ou illisible (ex. compte créé sans profil) : message clair, déconnexion, AUCUNE boucle de redirections (v2.20.1)', async ({ page }) => {
